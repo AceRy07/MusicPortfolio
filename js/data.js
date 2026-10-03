@@ -14,7 +14,7 @@ const TRACKS = [
     subtitle: "Drunk at 4AM",
     explicit: false,
     duration: "2:40",
-    src: "assets/audio/drunkAt4AM.wav",
+    src: "assets/audio/drunkAt4am.wav",
     cover: "assets/images/DrunkAt4AM.webp"
   },
 ];
