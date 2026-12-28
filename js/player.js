@@ -19,6 +19,8 @@ import { Turntable3DScene } from "./turntable3d.js";
   const statusEl = document.getElementById("player__status-text");
   const crateCounterEl = document.getElementById("player__crate-counter");
   const fxBtn = document.getElementById("player__fx-btn");
+  const coverBtn = document.getElementById("player__cover-btn");
+  const ampBtn = document.getElementById("player__amp-btn");
   const muteBtn = document.getElementById("player__mute-btn");
   const volumeBar = document.getElementById("player__volume-bar");
   const volumeFill = document.getElementById("player__volume-fill");
@@ -36,6 +38,7 @@ import { Turntable3DScene } from "./turntable3d.js";
   let isSeeking = false;
   let isAdjustingVolume = false;
   let fxEnabled = true;
+  let ampPowered = true;
   let settleTimer = null;
 
   // Persistent volume state (default 85%)
@@ -52,12 +55,23 @@ import { Turntable3DScene } from "./turntable3d.js";
   } catch (_) {}
 
   // -------------------------------------------------------------------------
-  // Procedural Web Audio API Effects (Crate "tık" + Needle Drop Thud)
+  // Procedural Web Audio API Effects + Tube Warmth EQ + Vinyl Crackle + Stereo VU & Bass Analyser
   // -------------------------------------------------------------------------
   let audioCtx = null;
+  let mediaSourceConnected = false;
+  let tubeLowShelf = null;
+  let tubeHighShelf = null;
+  let analyserL = null;
+  let analyserR = null;
+  let analyserBass = null;
+  let vuBufL = null;
+  let vuBufR = null;
+  let bassBuf = null;
+  let crackleSource = null;
+  let crackleGain = null;
+  let vuRafId = null;
 
-  function ensureAudioCtx() {
-    if (!fxEnabled) return null;
+  function ensureSharedAudioCtx() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -67,6 +81,171 @@ import { Turntable3DScene } from "./turntable3d.js";
       audioCtx.resume().catch(() => {});
     }
     return audioCtx;
+  }
+
+  function ensureAudioCtx() {
+    if (!fxEnabled) return null;
+    return ensureSharedAudioCtx();
+  }
+
+  function applyTubeEQState() {
+    if (!audioCtx || !tubeLowShelf || !tubeHighShelf) return;
+    const now = audioCtx.currentTime;
+    // Warm analog tube harmonic contour when Tube Amp is ON; flat bypass when Standby
+    tubeLowShelf.gain.setTargetAtTime(ampPowered ? 2.6 : 0.0, now, 0.12);
+    tubeHighShelf.gain.setTargetAtTime(ampPowered ? -1.6 : 0.0, now, 0.12);
+  }
+
+  function ensureVinylCrackleNode() {
+    const ctx = ensureSharedAudioCtx();
+    if (!ctx || crackleSource) return;
+    const len = Math.floor(ctx.sampleRate * 4.0);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      // Soft pink-ish surface warmth + rare subtle analog pops
+      const white = Math.random() * 2 - 1;
+      last = last * 0.94 + white * 0.06;
+      let sample = last * 0.22;
+      if (Math.random() < 0.00055) {
+        sample += (Math.random() * 2 - 1) * 0.55;
+      }
+      data[i] = sample;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 850;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 5400;
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0;
+
+    src.connect(hp);
+    hp.connect(lp);
+    lp.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+
+    crackleSource = src;
+    crackleGain = gain;
+  }
+
+  function updateVinylCrackleGain() {
+    if (!audioCtx || !crackleGain) return;
+    const shouldCrackle =
+      fxEnabled && !audio.paused && !audio.ended && !isMuted && volume > 0.01;
+    const target = shouldCrackle ? 0.032 * Math.max(0.2, volume) : 0.0;
+    crackleGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.18);
+  }
+
+  function connectStereoVUAnalyser() {
+    if (mediaSourceConnected) return;
+    const ctx = ensureSharedAudioCtx();
+    if (!ctx) return;
+    try {
+      const source = ctx.createMediaElementSource(audio);
+
+      // Subtle Vacuum-Tube Warmth EQ Stage
+      tubeLowShelf = ctx.createBiquadFilter();
+      tubeLowShelf.type = "lowshelf";
+      tubeLowShelf.frequency.value = 115;
+      tubeLowShelf.gain.value = ampPowered ? 2.6 : 0.0;
+
+      tubeHighShelf = ctx.createBiquadFilter();
+      tubeHighShelf.type = "highshelf";
+      tubeHighShelf.frequency.value = 10500;
+      tubeHighShelf.gain.value = ampPowered ? -1.6 : 0.0;
+
+      const splitter = ctx.createChannelSplitter(2);
+      analyserL = ctx.createAnalyser();
+      analyserR = ctx.createAnalyser();
+      analyserL.fftSize = 512;
+      analyserR.fftSize = 512;
+      analyserL.smoothingTimeConstant = 0.55;
+      analyserR.smoothingTimeConstant = 0.55;
+      vuBufL = new Float32Array(analyserL.fftSize);
+      vuBufR = new Float32Array(analyserR.fftSize);
+
+      // Dedicated Sub-Bass Low-Pass Tap (140 Hz) for Bookshelf Speaker Woofer Excursion
+      const bassLP = ctx.createBiquadFilter();
+      bassLP.type = "lowpass";
+      bassLP.frequency.value = 140;
+      analyserBass = ctx.createAnalyser();
+      analyserBass.fftSize = 256;
+      analyserBass.smoothingTimeConstant = 0.45;
+      bassBuf = new Float32Array(analyserBass.fftSize);
+
+      source.connect(tubeLowShelf);
+      tubeLowShelf.connect(tubeHighShelf);
+      tubeHighShelf.connect(splitter);
+      splitter.connect(analyserL, 0);
+      splitter.connect(analyserR, 1);
+
+      tubeHighShelf.connect(bassLP);
+      bassLP.connect(analyserBass);
+
+      tubeHighShelf.connect(ctx.destination);
+      mediaSourceConnected = true;
+      ensureVinylCrackleNode();
+    } catch (err) {
+      console.warn("Stereo VU analyser bağlanamadı (fallback mod aktif):", err);
+    }
+  }
+
+  function computeChannelVU(analyser, buf) {
+    if (!analyser || !buf) return 0;
+    analyser.getFloatTimeDomainData(buf);
+    let sumSq = 0;
+    for (let i = 0; i < buf.length; i++) {
+      const s = buf[i];
+      sumSq += s * s;
+    }
+    const rms = Math.sqrt(sumSq / buf.length);
+    if (rms < 0.0004) return 0;
+    const db = 20 * Math.log10(rms);
+    return Math.max(0, Math.min(1, (db + 36) / 34));
+  }
+
+  function startVUMeterLoop() {
+    if (vuRafId) return;
+    const tick = (now) => {
+      vuRafId = requestAnimationFrame(tick);
+      updateVinylCrackleGain();
+
+      if (audio.paused || audio.ended || isMuted || volume <= 0.001) {
+        scene3d.setAudioLevels(0, 0, 0);
+        return;
+      }
+
+      let left = 0;
+      let right = 0;
+      let bass = 0;
+      if (mediaSourceConnected && analyserL && analyserR) {
+        left = computeChannelVU(analyserL, vuBufL);
+        right = computeChannelVU(analyserR, vuBufR);
+        bass = computeChannelVU(analyserBass, bassBuf);
+      }
+
+      if (left < 0.002 && right < 0.002 && !audio.paused && audio.currentTime > 0.05) {
+        const t = now * 0.001;
+        const pulse = 0.42 + 0.24 * Math.sin(t * 5.2) + 0.14 * Math.sin(t * 11.7);
+        left = Math.max(0.08, Math.min(0.88, pulse + 0.06 * Math.sin(t * 3.1)));
+        right = Math.max(0.08, Math.min(0.88, pulse + 0.06 * Math.cos(t * 3.7)));
+        bass = Math.max(0.1, Math.min(0.95, 0.35 + 0.45 * Math.abs(Math.sin(t * 2.8))));
+      }
+
+      const gainFactor = 0.25 + 0.75 * volume;
+      scene3d.setAudioLevels(left * gainFactor, right * gainFactor, bass * gainFactor);
+    };
+    vuRafId = requestAnimationFrame(tick);
   }
 
   function playCrateTick() {
@@ -191,9 +370,31 @@ import { Turntable3DScene } from "./turntable3d.js";
   // -------------------------------------------------------------------------
   // Initialize 3D Turntable Scene
   // -------------------------------------------------------------------------
+  function syncAmpUI(isOn) {
+    ampPowered = Boolean(isOn);
+    applyTubeEQState();
+    if (!ampBtn) return;
+    ampBtn.classList.toggle("is-muted", !ampPowered);
+    ampBtn.setAttribute("aria-pressed", String(ampPowered));
+  }
+
   const scene3d = new Turntable3DScene(canvas, tracks, {
     onStateChange: (state) => {
       setStatus(state);
+    },
+    onDustCoverChange: (isOpen) => {
+      if (!coverBtn) return;
+      coverBtn.classList.toggle("is-muted", !isOpen);
+      coverBtn.setAttribute("aria-pressed", String(isOpen));
+    },
+    onAmpPowerChange: (isOn) => {
+      syncAmpUI(isOn);
+    },
+    onPlatterClick: () => {
+      togglePlay();
+    },
+    onVolumeDrag: (nextVol) => {
+      applyVolume(nextVol);
     },
     onNeedleLanded: (index) => {
       playNeedleDrop();
@@ -204,6 +405,8 @@ import { Turntable3DScene } from "./turntable3d.js";
         updatePlayIcon(false);
         return;
       }
+      connectStereoVUAnalyser();
+      startVUMeterLoop();
       audio.muted = isMuted;
       audio.volume = isMuted ? 0 : volume;
       const playPromise = audio.play();
@@ -406,6 +609,37 @@ import { Turntable3DScene } from "./turntable3d.js";
       fxBtn.setAttribute("aria-pressed", String(fxEnabled));
     });
   }
+
+  if (coverBtn) {
+    coverBtn.addEventListener("click", () => {
+      const isOpen = scene3d.toggleDustCover();
+      coverBtn.classList.toggle("is-muted", !isOpen);
+      coverBtn.setAttribute("aria-pressed", String(isOpen));
+    });
+  }
+
+  if (ampBtn) {
+    ampBtn.addEventListener("click", () => {
+      scene3d.toggleAmpPower();
+    });
+  }
+
+  // Expose helper so Releases showcase cards can spin any track directly on the 3D turntable!
+  window.spinTrackById = (trackId) => {
+    const idx = tracks.findIndex((t) => t.id === trackId);
+    if (idx === -1) return;
+    browseIndex = idx;
+    scene3d.setBrowseIndex(idx, 0, 1);
+    updateTrackMetadata(idx);
+    const playerEl = document.getElementById("player");
+    if (playerEl) {
+      playerEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    setTimeout(() => {
+      ensureAudioCtx();
+      selectAndSpinTrack(idx);
+    }, 320);
+  };
 
   // -------------------------------------------------------------------------
   // Volume Control (Slider + Mute Toggle + Mouse Wheel + 3D Rotary Knob Sync)

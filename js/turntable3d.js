@@ -1,57 +1,63 @@
-// 4Th — Hand-Crafted Studio 3D Smoked-Walnut Turntable & Record Crate (Three.js + GSAP)
+// 4Th — Hand-Crafted Blender GLB 3D Smoked-Walnut Hi-Fi Studio
+// Turntable, Transparent Dust Cover, Record Crate, Live-VU Tube Amp, Bass Studio Monitors & Braided RCA Cables
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import gsap from "gsap";
 
 // ---------------------------------------------------------------------------
-// Custom Dark Photographic Studio Environment (replaces clinical white RoomEnvironment!)
-// Creates liquid gunmetal chrome reflections & subtle two-arc photographic vinyl sheen
+// Custom Dark Photographic Studio Environment
 // ---------------------------------------------------------------------------
 function createDarkStudioEnvironment(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x050506);
+  envScene.background = new THREE.Color(0x060608);
 
-  // Dark matte studio ceiling & walls (gives chrome & brass deep real contrast!)
   const room = new THREE.Mesh(
-    new THREE.BoxGeometry(26, 18, 26),
-    new THREE.MeshBasicMaterial({ color: 0x09080a, side: THREE.BackSide })
+    new THREE.BoxGeometry(28, 18, 28),
+    new THREE.MeshBasicMaterial({ color: 0x0b0a0c, side: THREE.BackSide })
   );
   envScene.add(room);
 
-  // 1. Primary soft warm photographic key softbox (overhead left-front)
   const softboxKey = new THREE.Mesh(
-    new THREE.PlaneGeometry(7.5, 4.2),
+    new THREE.PlaneGeometry(8.5, 4.6),
     new THREE.MeshBasicMaterial({ color: 0xffe8cb, side: THREE.DoubleSide })
   );
-  softboxKey.position.set(-6.5, 8.2, 5.5);
+  softboxKey.position.set(-6.8, 8.4, 5.8);
   softboxKey.lookAt(0, 0, 0);
   envScene.add(softboxKey);
 
-  // 2. Delicate warm champagne rim strip (back-right — catches tonearm curve & platter bevel)
   const rimStrip = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.5, 1.4),
+    new THREE.PlaneGeometry(6.5, 1.6),
     new THREE.MeshBasicMaterial({ color: 0xffcfa0, side: THREE.DoubleSide })
   );
-  rimStrip.position.set(7.2, 5.8, -5.8);
+  rimStrip.position.set(7.6, 5.8, -5.8);
   rimStrip.lookAt(0, 0, 0);
   envScene.add(rimStrip);
 
-  // 3. Very faint warm mahogany floor bounce
+  const topStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(11, 1.5),
+    new THREE.MeshBasicMaterial({ color: 0xf7eee3, side: THREE.DoubleSide })
+  );
+  topStrip.rotation.x = Math.PI / 2;
+  topStrip.position.set(0.2, 8.8, 0.5);
+  envScene.add(topStrip);
+
   const bounce = new THREE.Mesh(
-    new THREE.PlaneGeometry(16, 16),
-    new THREE.MeshBasicMaterial({ color: 0x1b1410, side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(20, 18),
+    new THREE.MeshBasicMaterial({ color: 0x201712, side: THREE.DoubleSide })
   );
   bounce.rotation.x = -Math.PI / 2;
   bounce.position.y = -4;
   envScene.add(bounce);
 
-  const envRT = pmrem.fromScene(envScene, 0.06);
+  const envRT = pmrem.fromScene(envScene, 0.045);
   pmrem.dispose();
   return envRT.texture;
 }
 
 // ---------------------------------------------------------------------------
-// Procedural High-Res Organic PBR Textures (with baked micro-imperfections & edge AO)
+// Fast Procedural Vinyl Grooves (512x512 — 4x faster cold init!), Labels & Sleeves
 // ---------------------------------------------------------------------------
 function hash2D(x, y) {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
@@ -72,139 +78,8 @@ function smoothNoise(x, y) {
   return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
 }
 
-function fbm(x, y) {
-  let v = 0;
-  let amp = 0.5;
-  let freq = 1;
-  for (let i = 0; i < 5; i++) {
-    v += amp * smoothNoise(x * freq, y * freq);
-    freq *= 2.02;
-    amp *= 0.5;
-  }
-  return v;
-}
-
-function createWalnutTextures() {
-  const w = 1024;
-  const h = 512;
-
-  const colorCanvas = document.createElement("canvas");
-  colorCanvas.width = w;
-  colorCanvas.height = h;
-  const cctx = colorCanvas.getContext("2d");
-
-  const bumpCanvas = document.createElement("canvas");
-  bumpCanvas.width = w;
-  bumpCanvas.height = h;
-  const bctx = bumpCanvas.getContext("2d");
-
-  const roughCanvas = document.createElement("canvas");
-  roughCanvas.width = w;
-  roughCanvas.height = h;
-  const rctx = roughCanvas.getContext("2d");
-
-  const cImg = cctx.createImageData(w, h);
-  const bImg = bctx.createImageData(w, h);
-  const rImg = rctx.createImageData(w, h);
-
-  for (let y = 0; y < h; y++) {
-    const v = y / h;
-    // Soft edge darkening near wood bevel joints
-    const edgeShade = 0.86 + 0.14 * Math.sin(v * Math.PI);
-    for (let x = 0; x < w; x++) {
-      const u = x / w;
-      const warp = fbm(u * 1.9, v * 2.8) * 1.35;
-      const rings = Math.sin((v * 6.5 + warp * 1.7) * Math.PI) * 0.5 + 0.5;
-      const fine = smoothNoise(u * 90, v * 320);
-      const med = smoothNoise(u * 16, v * 90);
-      const poreMask = smoothNoise(u * 210, v * 24) > 0.85 ? 1 : 0;
-
-      const t = Math.max(
-        0,
-        Math.min(1, (rings * 0.42 + med * 0.36 + fine * 0.22 - poreMask * 0.16) * edgeShade)
-      );
-
-      // Authentic hand-rubbed smoked black walnut (#170e09 -> #372114)
-      const r = Math.round((22 + t * 36) * edgeShade);
-      const g = Math.round((13 + t * 21) * edgeShade);
-      const b = Math.round((8 + t * 13) * edgeShade);
-
-      const idx = (y * w + x) * 4;
-      cImg.data[idx] = r;
-      cImg.data[idx + 1] = g;
-      cImg.data[idx + 2] = b;
-      cImg.data[idx + 3] = 255;
-
-      const bump = Math.round(Math.max(0, Math.min(255, (t * 0.78 + (1 - poreMask) * 0.22) * 255)));
-      bImg.data[idx] = bump;
-      bImg.data[idx + 1] = bump;
-      bImg.data[idx + 2] = bump;
-      bImg.data[idx + 3] = 255;
-
-      // Oil-rubbed satin roughness variation (pores slightly rougher than flat grain)
-      const rough = Math.round(135 + poreMask * 65 + (1 - fine) * 28);
-      rImg.data[idx] = rough;
-      rImg.data[idx + 1] = rough;
-      rImg.data[idx + 2] = rough;
-      rImg.data[idx + 3] = 255;
-    }
-  }
-
-  cctx.putImageData(cImg, 0, 0);
-  bctx.putImageData(bImg, 0, 0);
-  rctx.putImageData(rImg, 0, 0);
-
-  const map = new THREE.CanvasTexture(colorCanvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-
-  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
-  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
-
-  return { map, bumpMap, roughnessMap };
-}
-
-function createBrushedAluminumTexture() {
-  const size = 512;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#121215";
-  ctx.fillRect(0, 0, size, size);
-
-  // Fine anodized hairline brushing
-  for (let y = 0; y < size; y++) {
-    const shade = 14 + Math.floor(Math.random() * 10);
-    ctx.fillStyle = `rgba(${shade},${shade},${shade + 2},0.45)`;
-    ctx.fillRect(0, y, size, 1);
-  }
-  for (let i = 0; i < 1400; i++) {
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    const len = 40 + Math.random() * 190;
-    ctx.fillStyle = `rgba(255,255,255,${0.008 + Math.random() * 0.016})`;
-    ctx.fillRect(x, y, len, 1);
-  }
-
-  // Subtle baked vignette around outer recessed perimeter (realistic crevice AO!)
-  const rad = ctx.createRadialGradient(256, 256, 130, 256, 256, 350);
-  rad.addColorStop(0, "rgba(0,0,0,0)");
-  rad.addColorStop(1, "rgba(0,0,0,0.48)");
-  ctx.fillStyle = rad;
-  ctx.fillRect(0, 0, size, size);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 function createVinylPBRTextures() {
-  const size = 1024;
+  const size = 512;
   const half = size / 2;
 
   const grooveCanvas = document.createElement("canvas");
@@ -238,7 +113,6 @@ function createVinylPBRTextures() {
       let anisoStrength = 0;
 
       if (r >= 0.35 && r <= 0.97) {
-        // Real vinyl structure: outer lead-in rim, track band gaps, shiny inner run-out mirror
         const isRunOut = r >= 0.35 && r < 0.44;
         const isTrackGap =
           (r > 0.625 && r < 0.637) ||
@@ -247,22 +121,15 @@ function createVinylPBRTextures() {
 
         if (isRunOut || isTrackGap) {
           bumpVal = 128;
-          roughVal = 46; // glossy mirror band
+          roughVal = 46;
           anisoStrength = 105;
         } else {
-          // Ultra-fine concentric micro-grooves + organic loudness modulation
-          const fineGroove = Math.sin(r * 580) * 0.5 + 0.5;
-          const micro = Math.sin(r * 1120) * 0.25 + 0.75;
-          const loudness = smoothNoise(r * 38, 2.4) * 0.4 + 0.6;
+          const fineGroove = Math.sin(r * 340) * 0.5 + 0.5;
+          const micro = Math.sin(r * 680) * 0.25 + 0.75;
+          const loudness = smoothNoise(r * 32, 2.4) * 0.4 + 0.6;
           bumpVal = Math.round(92 + fineGroove * micro * loudness * 118);
           roughVal = Math.round(78 + (1 - fineGroove) * 32);
           anisoStrength = 255;
-        }
-
-        // Tiny authentic microscopic dust specks (barely perceptible organic realism!)
-        if (hash2D(x * 1.3, y * 1.7) > 0.9994) {
-          roughVal = 185;
-          bumpVal = 220;
         }
       }
 
@@ -302,7 +169,7 @@ function createVinylPBRTextures() {
 }
 
 function createCenterLabelTexture(track, coverImg = null) {
-  const size = 512;
+  const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -319,64 +186,60 @@ function createCenterLabelTexture(track, coverImg = null) {
     ctx.globalAlpha = 0.28;
     ctx.drawImage(coverImg, 0, 0, size, size);
     ctx.restore();
-    const grad = ctx.createRadialGradient(256, 256, 25, 256, 256, 256);
-    grad.addColorStop(0, bg === "#dcd6ca" ? "rgba(220,214,202,0.58)" : "rgba(18,18,22,0.56)");
-    grad.addColorStop(1, bg === "#dcd6ca" ? "rgba(205,197,183,0.9)" : "rgba(11,11,14,0.94)");
+    const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 128);
+    grad.addColorStop(
+      0,
+      bg === "#dcd6ca" ? "rgba(220,214,202,0.58)" : "rgba(18,18,22,0.56)"
+    );
+    grad.addColorStop(
+      1,
+      bg === "#dcd6ca" ? "rgba(205,197,183,0.9)" : "rgba(11,11,14,0.94)"
+    );
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
   }
 
-  // Subtle matte uncoated paper fiber grain
-  for (let i = 0; i < 4500; i++) {
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    ctx.fillStyle = bg === "#dcd6ca" ? "rgba(0,0,0,0.035)" : "rgba(255,255,255,0.025)";
-    ctx.fillRect(x, y, 1.5, 1.5);
-  }
-
-  // Pressed-in vinyl stamper ridge ring (classic real vinyl detail!)
   ctx.strokeStyle = "rgba(0,0,0,0.28)";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(256, 256, 94, 0, Math.PI * 2);
+  ctx.arc(128, 128, 47, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.strokeStyle = fg;
-  ctx.globalAlpha = 0.22;
-  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.24;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(256, 256, 222, 0, Math.PI * 2);
+  ctx.arc(128, 128, 111, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.globalAlpha = 0.92;
   ctx.fillStyle = fg;
   ctx.textAlign = "center";
-  ctx.font = "600 48px 'Inter', sans-serif";
-  ctx.fillText((track.shortLabel || track.title).slice(0, 14), 256, 192);
+  ctx.font = "600 24px 'Inter', sans-serif";
+  ctx.fillText((track.shortLabel || track.title).slice(0, 14), 128, 96);
 
   ctx.globalAlpha = 0.56;
-  ctx.font = "500 18px 'Inter', sans-serif";
-  ctx.fillText("4Th  ·  33⅓ RPM", 256, 336);
+  ctx.font = "500 9px 'Inter', sans-serif";
+  ctx.fillText("4Th  ·  33⅓ RPM", 128, 168);
 
   ctx.globalAlpha = 0.42;
-  ctx.font = "400 14px 'Inter', sans-serif";
-  ctx.fillText("SIDE A  ·  STEREO", 256, 366);
+  ctx.font = "400 7px 'Inter', sans-serif";
+  ctx.fillText("SIDE A  ·  STEREO", 128, 183);
 
-  // Center spindle recess
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#08080a";
   ctx.beginPath();
-  ctx.arc(256, 256, 20, 0, Math.PI * 2);
+  ctx.arc(128, 128, 10, 0, Math.PI * 2);
   ctx.fill();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   return tex;
 }
 
 function createArchivalSleeveTexture(labelText, tone = "#151518") {
-  const size = 512;
+  const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -385,70 +248,25 @@ function createArchivalSleeveTexture(labelText, tone = "#151518") {
   ctx.fillStyle = tone;
   ctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 4200; i++) {
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    ctx.fillStyle = `rgba(230,223,211,${Math.random() * 0.03})`;
-    ctx.fillRect(x, y, 2, 2);
-  }
-
-  // Subtle worn cardboard top edge patina
-  const topWear = ctx.createLinearGradient(0, 0, 0, 16);
+  const topWear = ctx.createLinearGradient(0, 0, 0, 10);
   topWear.addColorStop(0, "rgba(230,223,211,0.12)");
   topWear.addColorStop(1, "rgba(230,223,211,0)");
   ctx.fillStyle = topWear;
-  ctx.fillRect(0, 0, size, 16);
+  ctx.fillRect(0, 0, size, 10);
 
   ctx.fillStyle = "rgba(230,223,211,0.34)";
-  ctx.font = "500 18px 'Inter', sans-serif";
+  ctx.font = "500 10px 'Inter', sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(labelText, size / 2, 74);
+  ctx.fillText(labelText, size / 2, 38);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-// Helper: Chamfered/Beveled Wooden Slab (eliminates razor-sharp CG 90-degree box corners!)
-function createBeveledBoxGeometry(width, height, depth, bevel = 0.024) {
-  const w = Math.max(0.01, width - bevel * 2);
-  const h = Math.max(0.01, height - bevel * 2);
-  const d = Math.max(0.01, depth - bevel * 2);
-
-  const shape = new THREE.Shape();
-  shape.moveTo(-w / 2, -h / 2);
-  shape.lineTo(w / 2, -h / 2);
-  shape.lineTo(w / 2, h / 2);
-  shape.lineTo(-w / 2, h / 2);
-  shape.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: d,
-    bevelEnabled: true,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 3,
-    curveSegments: 1,
-  });
-  geo.center();
-
-  // Normalize UVs smoothly so walnut grain flows cleanly along wood length
-  const pos = geo.attributes.position;
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    uv.setXY(i, (x + z) * 0.24 + 0.5, (y + z * 0.4) * 0.45 + 0.5);
-  }
-  uv.needsUpdate = true;
-  return geo;
-}
-
 // ---------------------------------------------------------------------------
-// Main 3D Studio Turntable + Record Crate Controller
+// Main 3D Studio Hi-Fi Rig Controller
 // ---------------------------------------------------------------------------
-
 export class Turntable3DScene {
   constructor(canvas, tracks, callbacks = {}) {
     this.canvas = canvas;
@@ -460,6 +278,9 @@ export class Turntable3DScene {
     this.isPlaying = false;
     this.progress = 0;
     this.isDraggingCrate = false;
+    this.dustCoverOpen = true;
+    this.ampPowered = true;
+    this.currentVolumeLevel = 0.85;
 
     this.angularVelocity = 0;
     this.targetAngularVelocity = 0;
@@ -471,6 +292,59 @@ export class Turntable3DScene {
     this.ARM_LIFT_UP_X = -0.09;
     this.ARM_SEATED_X = 0.0;
 
+    // Dust cover hinge angles
+    this.COVER_CLOSED_X = 0.0;
+    this.COVER_OPEN_X = -0.74;
+
+    // Analog VU meter needle angles (Three.js rotation.z: +0.72 left/-20dB -> -0.70 right/+3dB)
+    this.VU_REST_Z = 0.72;
+    this.VU_PEAK_Z = -0.70;
+    this.vuTargetL = 0;
+    this.vuTargetR = 0;
+    this.vuCurrentL = 0;
+    this.vuCurrentR = 0;
+    this.vuVelocityL = 0;
+    this.vuVelocityR = 0;
+
+    // Sub-bass speaker woofer excursion
+    this.bassTarget = 0;
+    this.bassCurrent = 0;
+
+    // GLB dynamic node references
+    this.platterGroup = null;
+    this.platterTargetObj = null;
+    this.armSwingGroup = null;
+    this.armLiftGroup = null;
+    this.volumeKnobGroup = null;
+    this.dustCoverHinge = null;
+    this.strobeLedMat = null;
+
+    this.vuNeedleL = null;
+    this.vuNeedleR = null;
+    this.ampGainKnob = null;
+    this.ampPowerToggle = null;
+    this.ampPilotMat = null;
+    this.tubeGlowMats = [];
+    this.vuFaceMats = [];
+    this.tubeLights = [];
+
+    this.wooferConeL = null;
+    this.wooferConeR = null;
+    this.wooferBaseZL = 0;
+    this.wooferBaseZR = 0;
+
+    this.platterLocalCenter = new THREE.Vector3(-0.36, 0.858, 0.06);
+
+    // Direct 3D Raycasting interaction state
+    this.raycaster = new THREE.Raycaster();
+    this.hitNDC = new THREE.Vector2();
+    this.interactiveTargets = [];
+    this.isDraggingKnob = false;
+    this.knobDragStartX = 0;
+    this.knobDragStartY = 0;
+    this.knobDragStartVol = 0.85;
+    this.pointerDownPos = { x: 0, y: 0 };
+
     this.activeTimeline = null;
     this.pointerNDC = { x: 0, y: 0 };
     this.smoothPointer = { x: 0, y: 0 };
@@ -480,23 +354,34 @@ export class Turntable3DScene {
 
     this.textureLoader = new THREE.TextureLoader();
     this.textureLoader.setCrossOrigin("anonymous");
+
+    // Draco-enabled GLTFLoader for ultra-fast ~870KB total download!
+    this.dracoLoader = new DRACOLoader();
+    this.dracoLoader.setDecoderPath(
+      "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/"
+    );
+    this.gltfLoader = new GLTFLoader();
+    this.gltfLoader.setDRACOLoader(this.dracoLoader);
+
     this.labelTextures = new Map();
 
     this._initRenderer();
     this._initLighting();
-    this._initMaterials();
-    this._buildTurntable();
-    this._buildRecordCrate();
+    this._initSharedMaterials();
+    this._initRigContainers();
+    this._buildDynamicSleeves();
     this._buildVinylDisc();
     this._applyResponsiveCamera(
       this.canvas.clientWidth || 960,
       this.canvas.clientHeight || 520
     );
-    this._bindResizeAndParallax();
+    this._rebuildInterconnectCables();
+    this._bindResizeParallaxAndRaycasting();
 
     this._updateCrateVisuals(0, true);
     this._parkVinylInFrontSleeve(true);
     this._loadTrackTextures();
+    this._loadStudioGLBs();
 
     this._rafId = requestAnimationFrame((t) => this._animate(t));
   }
@@ -507,9 +392,9 @@ export class Turntable3DScene {
     const width = this.canvas.clientWidth || 960;
     const height = this.canvas.clientHeight || 520;
 
-    this.camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 60);
-    this.baseCamPos = new THREE.Vector3(0.0, 6.7, 8.7);
-    this.camTarget = new THREE.Vector3(-0.05, 0.48, 0.12);
+    this.camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 80);
+    this.baseCamPos = new THREE.Vector3(0.12, 6.4, 13.0);
+    this.camTarget = new THREE.Vector3(0.12, 0.85, -0.15);
     this.camera.position.copy(this.baseCamPos);
     this.camera.lookAt(this.camTarget);
 
@@ -522,126 +407,64 @@ export class Turntable3DScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    // Dark photographic studio reflections (authentic dark metal & silky vinyl!)
     this.scene.environment = createDarkStudioEnvironment(this.renderer);
-    this.scene.environmentIntensity = 0.85;
+    this.scene.environmentIntensity = 0.95;
   }
 
   _initLighting() {
-    const hemi = new THREE.HemisphereLight(0xeee2d2, 0x09080a, 0.32);
+    const hemi = new THREE.HemisphereLight(0xf3e6d6, 0x0b090c, 0.44);
     this.scene.add(hemi);
 
-    // Primary Photographic Key Light (warm softbox top-left front)
-    const keyLight = new THREE.DirectionalLight(0xfff1de, 2.45);
-    keyLight.position.set(-5.6, 10.2, 6.2);
+    const keyLight = new THREE.DirectionalLight(0xfff1de, 2.55);
+    keyLight.position.set(-6.8, 11.2, 7.6);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 25;
-    keyLight.shadow.camera.left = -7.5;
-    keyLight.shadow.camera.right = 7.5;
-    keyLight.shadow.camera.top = 6;
-    keyLight.shadow.camera.bottom = -6;
-    keyLight.shadow.bias = -0.0004;
-    keyLight.shadow.radius = 3.5;
+    keyLight.shadow.camera.far = 34;
+    keyLight.shadow.camera.left = -11;
+    keyLight.shadow.camera.right = 11;
+    keyLight.shadow.camera.top = 8.5;
+    keyLight.shadow.camera.bottom = -8.5;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.radius = 3.2;
     this.scene.add(keyLight);
 
-    // Subtle Warm Bronze Rim Light (back-right — carves tonearm & bevel edges)
-    const rimLight = new THREE.DirectionalLight(0xffcf9b, 1.3);
-    rimLight.position.set(6.8, 5.4, -5.2);
+    const rimLight = new THREE.DirectionalLight(0xffcf9b, 1.45);
+    rimLight.position.set(8.2, 6.0, -6.2);
     this.scene.add(rimLight);
 
-    // Soft Focused Overhead Studio Highlight (gives vinyl two clean natural arcs)
-    const vinylKey = new THREE.SpotLight(0xfff4e2, 13, 20, Math.PI / 4.4, 0.78, 1.6);
-    vinylKey.position.set(0.4, 8.6, 2.8);
-    vinylKey.target.position.set(1.05, 0.85, 0.1);
+    const frontFill = new THREE.DirectionalLight(0xf4e8da, 0.65);
+    frontFill.position.set(4.5, 4.2, 8.8);
+    this.scene.add(frontFill);
+
+    const vinylKey = new THREE.SpotLight(0xfff4e2, 14, 26, Math.PI / 4.2, 0.78, 1.6);
+    vinylKey.position.set(0.2, 8.8, 3.0);
+    vinylKey.target.position.set(0.0, 0.85, 0.1);
     this.scene.add(vinylKey);
     this.scene.add(vinylKey.target);
 
-    // Seamless Ground Shadow Catcher
+    // Seamless Ground Shadow Catcher + Subtle Dark Studio Console Shelf
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(36, 28),
-      new THREE.ShadowMaterial({ opacity: 0.62 })
+      new THREE.PlaneGeometry(48, 36),
+      new THREE.ShadowMaterial({ opacity: 0.60 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.scene.add(ground);
   }
 
-  _initMaterials() {
-    const walnut = createWalnutTextures();
-    this.walnutMat = new THREE.MeshStandardMaterial({
-      map: walnut.map,
-      bumpMap: walnut.bumpMap,
-      bumpScale: 0.013,
-      roughnessMap: walnut.roughnessMap,
-      roughness: 0.82,
-      metalness: 0.03,
-    });
-
-    const brushed = createBrushedAluminumTexture();
-    this.deckPlateMat = new THREE.MeshStandardMaterial({
-      map: brushed,
-      roughness: 0.42,
-      metalness: 0.68,
-    });
-
-    this.darkMetalMat = new THREE.MeshStandardMaterial({
-      color: 0x16161a,
-      roughness: 0.36,
-      metalness: 0.84,
-    });
-
-    // Real liquid gunmetal-chrome (dark specular depth instead of milky white!)
-    this.chromeMat = new THREE.MeshStandardMaterial({
-      color: 0xc8c3bc,
-      roughness: 0.18,
-      metalness: 0.96,
-    });
-
-    // Aged satin antique bronze / champagne-brass (NOT bright yellow gold!)
-    this.brassMat = new THREE.MeshStandardMaterial({
-      color: 0x9b7e54,
-      roughness: 0.34,
-      metalness: 0.86,
-    });
-
-    this.cartridgeAccentMat = new THREE.MeshStandardMaterial({
-      color: 0x7c2d23, // subtle vintage Ortofon crimson-oxblood stylus accent
-      roughness: 0.42,
-      metalness: 0.15,
-    });
-
-    this.platterEdgeMat = new THREE.MeshStandardMaterial({
-      color: 0x201f23,
-      roughness: 0.3,
-      metalness: 0.88,
-    });
-
-    this.slipmatMat = new THREE.MeshStandardMaterial({
-      color: 0x0f0f12,
-      roughness: 0.95,
-      metalness: 0.02,
-    });
-
-    this.rubberMat = new THREE.MeshStandardMaterial({
-      color: 0x0a0a0c,
-      roughness: 0.88,
-      metalness: 0.04,
-    });
-
+  _initSharedMaterials() {
     this.innerPaperMat = new THREE.MeshStandardMaterial({
       color: 0xded9cf,
       roughness: 0.92,
       metalness: 0,
     });
 
-    // Rich velvety obsidian PVC vinyl with subtle photographic anisotropic arc sheen
     const vinylTex = createVinylPBRTextures();
     this.vinylMat = new THREE.MeshPhysicalMaterial({
       color: 0x070709,
@@ -654,528 +477,342 @@ export class Turntable3DScene {
       clearcoatRoughness: 0.32,
       anisotropy: 0.82,
       anisotropyMap: vinylTex.anisotropyMap,
-      envMapIntensity: 0.72,
+      envMapIntensity: 0.78,
     });
 
-    this.ledMat = new THREE.MeshStandardMaterial({
-      color: 0x4e3922,
-      emissive: 0xe3a258,
-      emissiveIntensity: 0.15,
-      roughness: 0.25,
+    // Braided dark studio cable jacket + antique brass RCA connectors
+    this.cableJacketMat = new THREE.MeshStandardMaterial({
+      color: 0x161416,
+      roughness: 0.78,
+      metalness: 0.14,
+    });
+    this.cableBrassMat = new THREE.MeshStandardMaterial({
+      color: 0xb28a52,
+      roughness: 0.28,
+      metalness: 0.92,
+    });
+    this.cableRedMat = new THREE.MeshStandardMaterial({
+      color: 0x8d231d,
+      roughness: 0.45,
+      metalness: 0.12,
+    });
+    this.cableIvoryMat = new THREE.MeshStandardMaterial({
+      color: 0xd8d0c3,
+      roughness: 0.45,
+      metalness: 0.12,
     });
   }
 
-  _buildTurntable() {
+  _initRigContainers() {
     this.turntableGroup = new THREE.Group();
-    this.turntableGroup.position.set(1.42, 0, 0.04);
+    this.turntableGroup.name = "Rig_Turntable";
     this.scene.add(this.turntableGroup);
 
-    // 4 Machined Rubber + Brass Ring Isolation Feet
-    const footGeo = new THREE.CylinderGeometry(0.22, 0.19, 0.12, 28);
-    const footRingGeo = new THREE.TorusGeometry(0.20, 0.012, 8, 28);
-    [
-      [-1.94, 0.06, -1.44],
-      [1.94, 0.06, -1.44],
-      [-1.94, 0.06, 1.44],
-      [1.94, 0.06, 1.44],
-    ].forEach(([x, y, z]) => {
-      const foot = new THREE.Mesh(footGeo, this.rubberMat);
-      foot.position.set(x, y, z);
-      foot.castShadow = true;
-      this.turntableGroup.add(foot);
-
-      const ring = new THREE.Mesh(footRingGeo, this.brassMat);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(x, 0.11, z);
-      this.turntableGroup.add(ring);
-    });
-
-    // Recessed Dark Shadow Sub-Base
-    const subBase = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 0.12, 3.4),
-      this.rubberMat
-    );
-    subBase.position.set(0, 0.14, 0);
-    subBase.castShadow = true;
-    subBase.receiveShadow = true;
-    this.turntableGroup.add(subBase);
-
-    // Chamfered / Beveled Smoked-Walnut Plinth Frame (no sharp CG edges!)
-    const plinthH = 0.56;
-    const plinthY = 0.18 + plinthH / 2;
-    const frameThick = 0.23;
-
-    const frontWall = new THREE.Mesh(
-      createBeveledBoxGeometry(4.66, plinthH, frameThick, 0.025),
-      this.walnutMat
-    );
-    frontWall.position.set(0, plinthY, 1.8 - frameThick / 2);
-    frontWall.castShadow = true;
-    frontWall.receiveShadow = true;
-    this.turntableGroup.add(frontWall);
-
-    const backWall = new THREE.Mesh(
-      createBeveledBoxGeometry(4.66, plinthH, frameThick, 0.025),
-      this.walnutMat
-    );
-    backWall.position.set(0, plinthY, -1.8 + frameThick / 2);
-    backWall.castShadow = true;
-    backWall.receiveShadow = true;
-    this.turntableGroup.add(backWall);
-
-    const leftWall = new THREE.Mesh(
-      createBeveledBoxGeometry(frameThick, plinthH, 3.6 - frameThick * 2 + 0.02, 0.025),
-      this.walnutMat
-    );
-    leftWall.position.set(-2.33 + frameThick / 2, plinthY, 0);
-    leftWall.castShadow = true;
-    leftWall.receiveShadow = true;
-    this.turntableGroup.add(leftWall);
-
-    const rightWall = new THREE.Mesh(
-      createBeveledBoxGeometry(frameThick, plinthH, 3.6 - frameThick * 2 + 0.02, 0.025),
-      this.walnutMat
-    );
-    rightWall.position.set(2.33 - frameThick / 2, plinthY, 0);
-    rightWall.castShadow = true;
-    rightWall.receiveShadow = true;
-    this.turntableGroup.add(rightWall);
-
-    // Recessed Shadow Reveal + Brushed Dark Aluminum Top Deck Plate
-    const deckShadowGap = new THREE.Mesh(
-      new THREE.BoxGeometry(4.24, 0.44, 3.18),
-      this.rubberMat
-    );
-    deckShadowGap.position.set(0, 0.45, 0);
-    this.turntableGroup.add(deckShadowGap);
-
-    const deckPlate = new THREE.Mesh(
-      createBeveledBoxGeometry(4.18, 0.46, 3.12, 0.015),
-      this.deckPlateMat
-    );
-    deckPlate.position.set(0, 0.455, 0);
-    deckPlate.receiveShadow = true;
-    this.turntableGroup.add(deckPlate);
-
-    // --- PLATTER ASSEMBLY ---
-    this.platterLocalCenter = new THREE.Vector3(-0.36, 0.858, 0.06);
-
-    this.platterGroup = new THREE.Group();
-    this.platterGroup.position.set(-0.36, 0.688, 0.06);
-    this.turntableGroup.add(this.platterGroup);
-
-    const platterBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.48, 1.56, 0.14, 80),
-      this.platterEdgeMat
-    );
-    platterBase.position.y = 0.07;
-    platterBase.castShadow = true;
-    platterBase.receiveShadow = true;
-    this.platterGroup.add(platterBase);
-
-    const platterRim = new THREE.Mesh(
-      new THREE.TorusGeometry(1.476, 0.012, 12, 88),
-      this.brassMat
-    );
-    platterRim.rotation.x = Math.PI / 2;
-    platterRim.position.y = 0.14;
-    this.platterGroup.add(platterRim);
-
-    // 144 Precision Antique-Brass Strobe Dots
-    const dotGeo = new THREE.SphereGeometry(0.015, 8, 8);
-    const strobeMesh = new THREE.InstancedMesh(dotGeo, this.brassMat, 144);
-    const dummy = new THREE.Object3D();
-    let idx = 0;
-    [
-      { count: 72, radius: 1.505, y: 0.105, scale: 1.0 },
-      { count: 72, radius: 1.536, y: 0.055, scale: 0.76 },
-    ].forEach((row) => {
-      for (let i = 0; i < row.count; i++) {
-        const a = (i / row.count) * Math.PI * 2;
-        dummy.position.set(Math.cos(a) * row.radius, row.y, Math.sin(a) * row.radius);
-        dummy.scale.setScalar(row.scale);
-        dummy.updateMatrix();
-        strobeMesh.setMatrixAt(idx++, dummy.matrix);
-      }
-    });
-    strobeMesh.instanceMatrix.needsUpdate = true;
-    this.platterGroup.add(strobeMesh);
-
-    const slipmat = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.43, 1.43, 0.018, 64),
-      this.slipmatMat
-    );
-    slipmat.position.y = 0.148;
-    slipmat.receiveShadow = true;
-    this.platterGroup.add(slipmat);
-
-    // Machined Center Spindle Pin
-    const spindleBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.105, 0.115, 0.02, 24),
-      this.darkMetalMat
-    );
-    spindleBase.position.set(-0.36, 0.852, 0.06);
-    this.turntableGroup.add(spindleBase);
-
-    const spindlePin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.028, 0.036, 0.15, 24),
-      this.chromeMat
-    );
-    spindlePin.position.set(-0.36, 0.918, 0.06);
-    spindlePin.castShadow = true;
-    this.turntableGroup.add(spindlePin);
-
-    // --- TACTILE HARDWARE DETAILS ON DECK PLATE ---
-    // 45-RPM Recessed Adapter Well
-    const well = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.185, 0.185, 0.014, 32),
-      this.rubberMat
-    );
-    well.position.set(-1.80, 0.687, -1.22);
-    this.turntableGroup.add(well);
-
-    const wellRim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.185, 0.008, 8, 32),
-      this.darkMetalMat
-    );
-    wellRim.rotation.x = Math.PI / 2;
-    wellRim.position.set(-1.80, 0.692, -1.22);
-    this.turntableGroup.add(wellRim);
-
-    // Front-Left Knurled Rotary Volume Knob (rotates live with volume slider!)
-    this.volumeKnobGroup = new THREE.Group();
-    this.volumeKnobGroup.position.set(-1.82, 0.685, 1.24);
-    this.turntableGroup.add(this.volumeKnobGroup);
-
-    const knobCollar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.148, 0.158, 0.026, 32),
-      this.brassMat
-    );
-    knobCollar.position.y = 0.013;
-    this.volumeKnobGroup.add(knobCollar);
-
-    const knobBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.118, 0.128, 0.105, 32),
-      this.darkMetalMat
-    );
-    knobBody.position.y = 0.068;
-    knobBody.castShadow = true;
-    this.volumeKnobGroup.add(knobBody);
-
-    const knobNotch = new THREE.Mesh(
-      new THREE.BoxGeometry(0.016, 0.014, 0.064),
-      this.brassMat
-    );
-    knobNotch.position.set(0, 0.122, -0.052);
-    this.volumeKnobGroup.add(knobNotch);
-    this.volumeKnobGroup.rotation.y = -0.9;
-
-    // Beveled Start/Stop Hardware Pad + Speed Micro-Buttons
-    const startPad = new THREE.Mesh(
-      createBeveledBoxGeometry(0.32, 0.042, 0.16, 0.008),
-      this.darkMetalMat
-    );
-    startPad.position.set(-1.40, 0.70, 1.29);
-    startPad.castShadow = true;
-    this.turntableGroup.add(startPad);
-
-    // Warm Strobe Pilot Tower
-    const ledHousing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.048, 0.06, 0.075, 20),
-      this.darkMetalMat
-    );
-    ledHousing.position.set(0.68, 0.72, 1.30);
-    ledHousing.castShadow = true;
-    this.turntableGroup.add(ledHousing);
-
-    const ledBulb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 12), this.ledMat);
-    ledBulb.position.set(0.68, 0.76, 1.30);
-    this.turntableGroup.add(ledBulb);
-
-    // Right-Front Micro Toggle
-    const cueSwitch = new THREE.Mesh(
-      createBeveledBoxGeometry(0.11, 0.032, 0.24, 0.006),
-      this.darkMetalMat
-    );
-    cueSwitch.position.set(1.66, 0.70, 1.16);
-    this.turntableGroup.add(cueSwitch);
-
-    // --- PRECISION SCULPTED S-SHAPED TONEARM ASSEMBLY (Gimbal at +1.58, 0.685, -0.96) ---
-    const gimbalBase = new THREE.Group();
-    gimbalBase.position.set(1.58, 0.685, -0.96);
-    this.turntableGroup.add(gimbalBase);
-
-    const gOuter = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.49, 0.055, 44),
-      this.darkMetalMat
-    );
-    gOuter.position.y = 0.028;
-    gOuter.castShadow = true;
-    gOuter.receiveShadow = true;
-    gimbalBase.add(gOuter);
-
-    const gRim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.44, 0.01, 10, 44),
-      this.brassMat
-    );
-    gRim.rotation.x = Math.PI / 2;
-    gRim.position.y = 0.055;
-    gimbalBase.add(gRim);
-
-    const gCollar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.33, 0.11, 36),
-      this.darkMetalMat
-    );
-    gCollar.position.y = 0.095;
-    gCollar.castShadow = true;
-    gimbalBase.add(gCollar);
-
-    const gAccent = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.285, 0.285, 0.025, 36),
-      this.brassMat
-    );
-    gAccent.position.y = 0.145;
-    gimbalBase.add(gAccent);
-
-    // Anti-Skate Micrometer Dial
-    const antiSkate = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.085, 0.09, 0.085, 24),
-      this.darkMetalMat
-    );
-    antiSkate.position.set(0.35, 0.085, 0.24);
-    antiSkate.castShadow = true;
-    gimbalBase.add(antiSkate);
-
-    const antiSkateTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.072, 0.072, 0.012, 24),
-      this.brassMat
-    );
-    antiSkateTop.position.set(0.35, 0.13, 0.24);
-    gimbalBase.add(antiSkateTop);
-
-    // Arm Rest Post + Locking Fork
-    const restPost = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.028, 0.038, 0.27, 16),
-      this.darkMetalMat
-    );
-    restPost.position.set(1.58, 0.82, 0.14);
-    restPost.castShadow = true;
-    this.turntableGroup.add(restPost);
-
-    const restFork = new THREE.Mesh(
-      createBeveledBoxGeometry(0.13, 0.036, 0.06, 0.008),
-      this.darkMetalMat
-    );
-    restFork.position.set(1.58, 0.955, 0.14);
-    this.turntableGroup.add(restFork);
-
-    // Rotating Tonearm Swing Group
-    this.armSwingGroup = new THREE.Group();
-    this.armSwingGroup.position.set(1.58, 0.96, -0.96);
-    this.turntableGroup.add(this.armSwingGroup);
-
-    // Sculpted Dual-Pillar Gimbal Yoke with Bearing Screws
-    const yokeBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.13, 0.145, 0.22, 28),
-      this.darkMetalMat
-    );
-    yokeBase.position.y = -0.05;
-    yokeBase.castShadow = true;
-    this.armSwingGroup.add(yokeBase);
-
-    const yokeRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.145, 0.022, 12, 28),
-      this.brassMat
-    );
-    yokeRing.position.y = 0.02;
-    this.armSwingGroup.add(yokeRing);
-
-    [-0.155, 0.155].forEach((sx) => {
-      const screw = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.026, 0.026, 0.03, 14),
-        this.chromeMat
-      );
-      screw.rotation.z = Math.PI / 2;
-      screw.position.set(sx, 0.02, 0);
-      this.armSwingGroup.add(screw);
-    });
-
-    // Vertical Lift Group
-    this.armLiftGroup = new THREE.Group();
-    this.armSwingGroup.add(this.armLiftGroup);
-
-    // Rear Counterweight with Brass Tracking Force Ring
-    const rearShaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.028, 0.028, 0.56, 16),
-      this.chromeMat
-    );
-    rearShaft.rotation.x = Math.PI / 2;
-    rearShaft.position.set(0, 0.02, -0.28);
-    rearShaft.castShadow = true;
-    this.armLiftGroup.add(rearShaft);
-
-    const counterweight = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.112, 0.112, 0.26, 28),
-      this.darkMetalMat
-    );
-    counterweight.rotation.x = Math.PI / 2;
-    counterweight.position.set(0, 0.02, -0.40);
-    counterweight.castShadow = true;
-    this.armLiftGroup.add(counterweight);
-
-    const cwDial = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.116, 0.116, 0.04, 28),
-      this.brassMat
-    );
-    cwDial.rotation.x = Math.PI / 2;
-    cwDial.position.set(0, 0.02, -0.29);
-    this.armLiftGroup.add(cwDial);
-
-    // Sculpted S-Shaped Liquid-Chrome Tonearm Tube
-    const sCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.0, 0.02, 0.0),
-      new THREE.Vector3(0.0, 0.02, 0.65),
-      new THREE.Vector3(0.14, 0.015, 1.18),
-      new THREE.Vector3(0.10, 0.005, 1.54),
-      new THREE.Vector3(0.01, -0.015, 1.78),
-    ]);
-    const armTube = new THREE.Mesh(
-      new THREE.TubeGeometry(sCurve, 48, 0.027, 16, false),
-      this.chromeMat
-    );
-    armTube.castShadow = true;
-    this.armLiftGroup.add(armTube);
-
-    // Knurled SME Locking Collar
-    const collar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.042, 0.042, 0.075, 20),
-      this.darkMetalMat
-    );
-    collar.rotation.x = Math.PI / 2;
-    collar.position.set(0.01, -0.015, 1.78);
-    this.armLiftGroup.add(collar);
-
-    // Detailed Machined Headshell + Mounting Screws + Ortofon-style Cartridge + Stylus
-    const headshellGroup = new THREE.Group();
-    headshellGroup.position.set(0.01, -0.02, 1.80);
-    headshellGroup.rotation.y = -0.18;
-    this.armLiftGroup.add(headshellGroup);
-
-    const headshellTop = new THREE.Mesh(
-      createBeveledBoxGeometry(0.155, 0.032, 0.31, 0.007),
-      this.darkMetalMat
-    );
-    headshellTop.position.set(0, 0.014, 0.14);
-    headshellTop.castShadow = true;
-    headshellGroup.add(headshellTop);
-
-    // 2 Brass Cartridge Mounting Bolts on top of headshell
-    [-0.036, 0.036].forEach((bx) => {
-      const bolt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.012, 0.012, 0.012, 10),
-        this.brassMat
-      );
-      bolt.position.set(bx, 0.032, 0.16);
-      headshellGroup.add(bolt);
-    });
-
-    // Delicate Chrome Finger-Lift Wire
-    const fingerCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.075, 0.018, 0.12),
-      new THREE.Vector3(0.165, 0.028, 0.15),
-      new THREE.Vector3(0.20, 0.062, 0.21),
-    ]);
-    const fingerLift = new THREE.Mesh(
-      new THREE.TubeGeometry(fingerCurve, 14, 0.009, 8, false),
-      this.chromeMat
-    );
-    headshellGroup.add(fingerLift);
-
-    // Cartridge Body + Subtle Crimson Stylus Guard + Diamond Needle Tip
-    const cartridge = new THREE.Mesh(
-      createBeveledBoxGeometry(0.11, 0.06, 0.18, 0.008),
-      this.darkMetalMat
-    );
-    cartridge.position.set(0, -0.03, 0.175);
-    cartridge.castShadow = true;
-    headshellGroup.add(cartridge);
-
-    const stylusHousing = new THREE.Mesh(
-      createBeveledBoxGeometry(0.088, 0.032, 0.065, 0.005),
-      this.cartridgeAccentMat
-    );
-    stylusHousing.position.set(0, -0.056, 0.235);
-    headshellGroup.add(stylusHousing);
-
-    const stylusTip = new THREE.Mesh(
-      new THREE.ConeGeometry(0.012, 0.038, 8),
-      this.chromeMat
-    );
-    stylusTip.rotation.x = Math.PI;
-    stylusTip.position.set(0, -0.082, 0.235);
-    headshellGroup.add(stylusTip);
-  }
-
-  _buildRecordCrate() {
     this.crateGroup = new THREE.Group();
-    this.crateGroup.position.set(-2.92, 0, 0.22);
-    this.crateGroup.rotation.y = 0.28;
+    this.crateGroup.name = "Rig_RecordCrate";
     this.scene.add(this.crateGroup);
 
-    const cw = 2.5;
-    const cd = 2.02;
-    const wallT = 0.12;
-    const sideH = 1.22;
-    const frontH = 0.66;
-    const backH = 1.3;
+    this.ampGroup = new THREE.Group();
+    this.ampGroup.name = "Rig_TubeAmp";
+    this.scene.add(this.ampGroup);
 
-    // Chamfered Wooden Crate Walls (warm bevel highlights on every edge!)
-    const floor = new THREE.Mesh(
-      createBeveledBoxGeometry(cw, 0.12, cd, 0.018),
-      this.walnutMat
-    );
-    floor.position.set(0, 0.06, 0);
-    floor.castShadow = true;
-    floor.receiveShadow = true;
-    this.crateGroup.add(floor);
+    this.speakerLGroup = new THREE.Group();
+    this.speakerLGroup.name = "Rig_SpeakerL";
+    this.scene.add(this.speakerLGroup);
 
-    const felt = new THREE.Mesh(
-      new THREE.BoxGeometry(cw - wallT * 2, 0.015, cd - wallT * 2),
-      this.slipmatMat
-    );
-    felt.position.set(0, 0.122, 0);
-    this.crateGroup.add(felt);
+    this.speakerRGroup = new THREE.Group();
+    this.speakerRGroup.name = "Rig_SpeakerR";
+    this.scene.add(this.speakerRGroup);
 
-    [-1, 1].forEach((side) => {
-      const wall = new THREE.Mesh(
-        createBeveledBoxGeometry(wallT, sideH, cd, 0.018),
-        this.walnutMat
-      );
-      wall.position.set(side * (cw / 2 - wallT / 2), sideH / 2 + 0.02, 0);
-      wall.castShadow = true;
-      wall.receiveShadow = true;
-      this.crateGroup.add(wall);
+    this.cablesGroup = new THREE.Group();
+    this.cablesGroup.name = "Rig_InterconnectCables";
+    this.scene.add(this.cablesGroup);
+  }
+
+  // Dynamic braided RCA audio cables linking Turntable rear jacks -> Tube Amp rear inputs
+  _rebuildInterconnectCables() {
+    while (this.cablesGroup.children.length > 0) {
+      const child = this.cablesGroup.children[0];
+      if (child.geometry) child.geometry.dispose();
+      this.cablesGroup.remove(child);
+    }
+
+    this.turntableGroup.updateMatrixWorld(true);
+    this.ampGroup.updateMatrixWorld(true);
+
+    const pairs = [
+      { ttLocal: new THREE.Vector3(1.15, 0.36, -1.78), ampLocal: new THREE.Vector3(-0.62, 0.42, -1.32), ringMat: this.cableIvoryMat, offsetZ: -0.45 },
+      { ttLocal: new THREE.Vector3(1.38, 0.36, -1.78), ampLocal: new THREE.Vector3(-0.36, 0.42, -1.32), ringMat: this.cableRedMat, offsetZ: -0.62 },
+    ];
+
+    const plugGeo = new THREE.CylinderGeometry(0.042, 0.042, 0.16, 12);
+    const ringGeo = new THREE.CylinderGeometry(0.046, 0.046, 0.036, 12);
+
+    pairs.forEach(({ ttLocal, ampLocal, ringMat, offsetZ }) => {
+      const start = ttLocal.clone().applyMatrix4(this.turntableGroup.matrixWorld);
+      const end = ampLocal.clone().applyMatrix4(this.ampGroup.matrixWorld);
+
+      const mid1 = start.clone().lerp(end, 0.28);
+      mid1.y = 0.045;
+      mid1.z = Math.min(start.z, end.z) + offsetZ;
+
+      const mid2 = start.clone().lerp(end, 0.72);
+      mid2.y = 0.045;
+      mid2.z = Math.min(start.z, end.z) + offsetZ * 0.92;
+
+      const curve = new THREE.CatmullRomCurve3([start, mid1, mid2, end]);
+      const tubeGeo = new THREE.TubeGeometry(curve, 28, 0.026, 8, false);
+      const cableMesh = new THREE.Mesh(tubeGeo, this.cableJacketMat);
+      cableMesh.castShadow = true;
+      cableMesh.receiveShadow = true;
+      this.cablesGroup.add(cableMesh);
+
+      // Antique brass RCA plugs + L/R color rings at both endpoints
+      [start, end].forEach((pt) => {
+        const plug = new THREE.Mesh(plugGeo, this.cableBrassMat);
+        plug.rotation.x = Math.PI / 2;
+        plug.position.copy(pt);
+        this.cablesGroup.add(plug);
+
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(pt.x, pt.y, pt.z - 0.055);
+        this.cablesGroup.add(ring);
+      });
+    });
+  }
+
+  _registerInteractive(obj, action) {
+    if (!obj) return;
+    obj.traverse((child) => {
+      if (child.isMesh) {
+        child.userData.interactiveAction = action;
+        this.interactiveTargets.push(child);
+      }
+    });
+  }
+
+  _tuneImportedMaterials(root, role) {
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+
+    root.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const matName = obj.material.name || "";
+
+      ["map", "roughnessMap", "normalMap", "emissiveMap"].forEach((k) => {
+        if (obj.material[k]) {
+          obj.material[k].anisotropy = maxAniso;
+          obj.material[k].needsUpdate = true;
+        }
+      });
+
+      const isGlass =
+        matName.includes("DustCover_Acrylic") ||
+        matName.includes("TubeGlass") ||
+        matName.includes("VUGlass");
+
+      if (isGlass) {
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+
+        if (matName.includes("DustCover_Acrylic")) {
+          obj.material = new THREE.MeshPhysicalMaterial({
+            name: matName,
+            color: new THREE.Color(0xdbe0e8),
+            metalness: 0.06,
+            roughness: 0.045,
+            ior: 1.49,
+            reflectivity: 0.95,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.03,
+            transparent: true,
+            opacity: 0.24,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            envMapIntensity: 2.3,
+          });
+          obj.renderOrder = 4;
+        } else if (matName.includes("TubeGlass")) {
+          obj.material = new THREE.MeshPhysicalMaterial({
+            name: matName,
+            color: new THREE.Color(0xf6f4f0),
+            metalness: 0.05,
+            roughness: 0.03,
+            ior: 1.47,
+            reflectivity: 1.0,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.02,
+            transparent: true,
+            opacity: 0.28,
+            depthWrite: false,
+            envMapIntensity: 2.5,
+          });
+          obj.renderOrder = 3;
+        } else if (matName.includes("VUGlass")) {
+          obj.material = new THREE.MeshPhysicalMaterial({
+            name: matName,
+            color: new THREE.Color(0xf8f6f2),
+            metalness: 0.04,
+            roughness: 0.03,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.02,
+            transparent: true,
+            opacity: 0.14,
+            depthWrite: false,
+            envMapIntensity: 1.8,
+          });
+          obj.renderOrder = 3;
+        }
+        return;
+      }
+
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+
+      if (matName.includes("Walnut")) {
+        obj.material.envMapIntensity = 0.85;
+      } else if (matName.includes("Chrome") || matName.includes("AntiqueBrass")) {
+        obj.material.envMapIntensity = 1.25;
+      } else if (matName.includes("StrobeLED")) {
+        this.strobeLedMat = obj.material;
+        this.strobeLedMat.emissiveIntensity = 0.25;
+      } else if (matName.includes("AmpPilotLED")) {
+        this.ampPilotMat = obj.material;
+        this.ampPilotMat.emissiveIntensity = 2.8;
+      } else if (matName.includes("TubeGlow")) {
+        obj.material.emissive = new THREE.Color(0xff6414);
+        obj.material.emissiveIntensity = 3.4;
+        obj.castShadow = false;
+        if (!this.tubeGlowMats.includes(obj.material)) {
+          this.tubeGlowMats.push(obj.material);
+        }
+      } else if (matName.includes("VUMeter_Face")) {
+        obj.material.emissive = new THREE.Color(0xfff0d6);
+        obj.material.emissiveIntensity = 1.15;
+        obj.castShadow = false;
+        if (!this.vuFaceMats.includes(obj.material)) {
+          this.vuFaceMats.push(obj.material);
+        }
+      } else if (matName.includes("VUNeedle")) {
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+      }
     });
 
-    const frontLip = new THREE.Mesh(
-      createBeveledBoxGeometry(cw - wallT * 2 + 0.02, frontH, wallT, 0.018),
-      this.walnutMat
-    );
-    frontLip.position.set(0, frontH / 2 + 0.02, cd / 2 - wallT / 2);
-    frontLip.castShadow = true;
-    frontLip.receiveShadow = true;
-    this.crateGroup.add(frontLip);
+    if (role === "amp") {
+      const leftGlowLight = new THREE.PointLight(0xff7722, 0.85, 3.4, 2.0);
+      leftGlowLight.position.set(-0.64, 1.72, 0.36);
+      this.ampGroup.add(leftGlowLight);
 
-    const backWall = new THREE.Mesh(
-      createBeveledBoxGeometry(cw - wallT * 2 + 0.02, backH, wallT, 0.018),
-      this.walnutMat
-    );
-    backWall.position.set(0, backH / 2 + 0.02, -cd / 2 + wallT / 2);
-    backWall.castShadow = true;
-    backWall.receiveShadow = true;
-    this.crateGroup.add(backWall);
+      const rightGlowLight = new THREE.PointLight(0xff7722, 0.85, 3.4, 2.0);
+      rightGlowLight.position.set(0.64, 1.72, 0.36);
+      this.ampGroup.add(rightGlowLight);
 
-    // --- 3D PHYSICAL ALBUM SLEEVES WITH INNER PAPER LINER EDGE ---
+      this.tubeLights.push(leftGlowLight, rightGlowLight);
+    }
+  }
+
+  _loadStudioGLBs() {
+    const loadGLB = (url) =>
+      new Promise((resolve, reject) => {
+        this.gltfLoader.load(url, resolve, undefined, reject);
+      });
+
+    Promise.all([
+      loadGLB("assets/models/turntable.glb"),
+      loadGLB("assets/models/record-crate.glb"),
+      loadGLB("assets/models/tube-amp.glb"),
+      loadGLB("assets/models/speaker.glb"),
+    ])
+      .then(([ttGltf, crateGltf, ampGltf, spkGltf]) => {
+        if (this.disposed) return;
+
+        // 1. Dark Walnut Hi-Fi Turntable + Transparent Dust Cover
+        const ttScene = ttGltf.scene;
+        this._tuneImportedMaterials(ttScene, "turntable");
+        this.turntableGroup.add(ttScene);
+
+        this.platterGroup = ttScene.getObjectByName("Platter_Pivot") || null;
+        this.platterTargetObj = ttScene.getObjectByName("Platter_Target") || null;
+        this.armSwingGroup = ttScene.getObjectByName("Tonearm_Swing") || null;
+        this.armLiftGroup = ttScene.getObjectByName("Tonearm_Lift") || null;
+        this.volumeKnobGroup = ttScene.getObjectByName("Volume_Knob") || null;
+        this.dustCoverHinge = ttScene.getObjectByName("DustCover_Hinge") || null;
+
+        if (this.platterTargetObj) {
+          this.platterLocalCenter.copy(this.platterTargetObj.position);
+        }
+        if (this.dustCoverHinge) {
+          this.dustCoverHinge.rotation.x = this.dustCoverOpen
+            ? this.COVER_OPEN_X
+            : this.COVER_CLOSED_X;
+        }
+        if (this.armSwingGroup) this.armSwingGroup.rotation.y = this.ARM_PARK_Y;
+        if (this.armLiftGroup) this.armLiftGroup.rotation.x = this.ARM_SEATED_X;
+
+        // Register direct 3D raycasting targets on Turntable
+        this._registerInteractive(this.dustCoverHinge, "toggle_cover");
+        this._registerInteractive(this.platterGroup, "toggle_play");
+        this._registerInteractive(this.armSwingGroup, "toggle_play");
+        this._registerInteractive(ttScene.getObjectByName("TT_StartPad"), "toggle_play");
+        this._registerInteractive(this.volumeKnobGroup, "drag_volume");
+        this._registerInteractive(this.vinylSpinGroup, "toggle_play");
+
+        // 2. Dark Walnut Record Crate
+        const crateScene = crateGltf.scene;
+        this._tuneImportedMaterials(crateScene, "crate");
+        this.crateGroup.add(crateScene);
+
+        // 3. Tube Amplifier with Live Dual VU Meters
+        const ampScene = ampGltf.scene;
+        this._tuneImportedMaterials(ampScene, "amp");
+        this.ampGroup.add(ampScene);
+
+        this.vuNeedleL = ampScene.getObjectByName("VU_Needle_L") || null;
+        this.vuNeedleR = ampScene.getObjectByName("VU_Needle_R") || null;
+        this.ampGainKnob = ampScene.getObjectByName("Amp_GainKnob") || null;
+        this.ampPowerToggle = ampScene.getObjectByName("Amp_PowerToggle") || null;
+
+        if (this.vuNeedleL) this.vuNeedleL.rotation.z = this.VU_REST_Z;
+        if (this.vuNeedleR) this.vuNeedleR.rotation.z = this.VU_REST_Z;
+
+        // Register direct 3D raycasting targets on Tube Amp
+        this._registerInteractive(this.ampPowerToggle, "toggle_amp");
+        this._registerInteractive(ampScene.getObjectByName("Amp_PowerCollar"), "toggle_amp");
+        this._registerInteractive(ampScene.getObjectByName("Amp_Pilot_LED"), "toggle_amp");
+        this._registerInteractive(ampScene.getObjectByName("Amp_PilotBezel"), "toggle_amp");
+        this._registerInteractive(this.ampGainKnob, "drag_volume");
+
+        // 4. Pair of Bookshelf Studio Monitors (reusing single speaker.glb!)
+        const spkL = spkGltf.scene;
+        this._tuneImportedMaterials(spkL, "speaker");
+        this.speakerLGroup.add(spkL);
+        this.wooferConeL = spkL.getObjectByName("Woofer_Cone") || null;
+        if (this.wooferConeL) this.wooferBaseZL = this.wooferConeL.position.z;
+
+        const spkR = spkL.clone(true);
+        this.speakerRGroup.add(spkR);
+        this.wooferConeR = spkR.getObjectByName("Woofer_Cone") || null;
+        if (this.wooferConeR) this.wooferBaseZR = this.wooferConeR.position.z;
+
+        this.setVolumeKnob(this.currentVolumeLevel, true);
+
+        if (this.loadedIndex === -1) {
+          this._parkVinylInFrontSleeve(true);
+        } else if (!this.activeTimeline?.isActive()) {
+          this.vinylMover.position.copy(this._getPlatterWorldPos());
+        }
+
+        // Smooth fade-in class for zero flash on cold load
+        this.canvas.classList.add("is-loaded");
+        this.callbacks.onModelsLoaded?.();
+      })
+      .catch((err) => {
+        console.error("4Th 3D GLB modelleri yüklenirken hata oluştu:", err);
+      });
+  }
+
+  _buildDynamicSleeves() {
     this.sleeveMeshes = [];
     const sleeveGeo = new THREE.BoxGeometry(2.08, 2.08, 0.058);
     const innerLinerGeo = new THREE.BoxGeometry(0.02, 2.02, 0.036);
@@ -1198,7 +835,6 @@ export class Turntable3DScene {
       mesh.receiveShadow = true;
       sleeveHolder.add(mesh);
 
-      // Authentic white paper inner dust-sleeve peeking 1mm from the right jacket opening!
       const liner = new THREE.Mesh(innerLinerGeo, this.innerPaperMat);
       liner.position.set(1.045, 0, 0);
       sleeveHolder.add(liner);
@@ -1208,7 +844,6 @@ export class Turntable3DScene {
       this.sleeveMeshes.push({ mesh: sleeveHolder, frontMat });
     });
 
-    // Archival studio sleeves tucked in back of crate for natural density
     [
       { label: "4Th · ARCHIVE 03", tone: "#151518" },
       { label: "4Th · SESSION TAPES", tone: "#111114" },
@@ -1220,7 +855,7 @@ export class Turntable3DScene {
       });
       const mats = [spineMat, spineMat, spineMat, spineMat, fMat, spineMat];
       const mesh = new THREE.Mesh(sleeveGeo, mats);
-      mesh.position.set(0, 1.15 + idx * 0.02, -0.44 - idx * 0.24);
+      mesh.position.set(0, 1.20 + idx * 0.02, -0.44 - idx * 0.24);
       mesh.rotation.x = -0.18 - idx * 0.03;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -1235,9 +870,8 @@ export class Turntable3DScene {
     this.vinylSpinGroup = new THREE.Group();
     this.vinylMover.add(this.vinylSpinGroup);
 
-    // 12-inch Black PVC Vinyl Disc with subtle outer bead rim
     const discMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.40, 1.40, 0.024, 96),
+      new THREE.CylinderGeometry(1.40, 1.40, 0.024, 72),
       this.vinylMat
     );
     discMesh.castShadow = true;
@@ -1245,13 +879,12 @@ export class Turntable3DScene {
     this.vinylSpinGroup.add(discMesh);
 
     const outerBead = new THREE.Mesh(
-      new THREE.TorusGeometry(1.395, 0.013, 10, 96),
+      new THREE.TorusGeometry(1.395, 0.013, 8, 72),
       this.vinylMat
     );
     outerBead.rotation.x = Math.PI / 2;
     this.vinylSpinGroup.add(outerBead);
 
-    // Matte Paper Center Label
     const initialLabelTex = createCenterLabelTexture(this.tracks[0]);
     this.labelTextures.set(0, initialLabelTex);
     this.labelMat = new THREE.MeshStandardMaterial({
@@ -1260,7 +893,7 @@ export class Turntable3DScene {
       metalness: 0.02,
     });
     const labelMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.48, 0.48, 0.027, 64),
+      new THREE.CylinderGeometry(0.48, 0.48, 0.027, 48),
       this.labelMat
     );
     labelMesh.receiveShadow = true;
@@ -1301,10 +934,58 @@ export class Turntable3DScene {
     this._loadTrackTextures();
   }
 
-  // Exact world pose of the prominently lifted active front sleeve in the crate
+  setDustCoverOpen(open, immediate = false) {
+    this.dustCoverOpen = Boolean(open);
+    if (!this.dustCoverHinge) return this.dustCoverOpen;
+    const targetX = this.dustCoverOpen ? this.COVER_OPEN_X : this.COVER_CLOSED_X;
+    if (immediate || this.reducedMotion) {
+      gsap.killTweensOf(this.dustCoverHinge.rotation);
+      this.dustCoverHinge.rotation.x = targetX;
+    } else {
+      gsap.to(this.dustCoverHinge.rotation, {
+        x: targetX,
+        duration: 0.65,
+        ease: "power3.inOut",
+        overwrite: "auto",
+      });
+    }
+    return this.dustCoverOpen;
+  }
+
+  toggleDustCover() {
+    return this.setDustCoverOpen(!this.dustCoverOpen);
+  }
+
+  setAmpPowered(powered) {
+    this.ampPowered = Boolean(powered);
+    if (this.ampPowerToggle) {
+      // Flip physical chrome toggle switch up (ON) or down (Standby)
+      const targetRotX = this.ampPowered ? Math.PI * 0.40 : Math.PI * 0.62;
+      gsap.to(this.ampPowerToggle.rotation, {
+        x: targetRotX,
+        duration: 0.16,
+        ease: "power2.out",
+        overwrite: "auto",
+      });
+    }
+    return this.ampPowered;
+  }
+
+  toggleAmpPower() {
+    const next = this.setAmpPowered(!this.ampPowered);
+    this.callbacks.onAmpPowerChange?.(next);
+    return next;
+  }
+
+  setAudioLevels(left, right, bass = 0) {
+    this.vuTargetL = Math.max(0, Math.min(1, Number.isFinite(left) ? left : 0));
+    this.vuTargetR = Math.max(0, Math.min(1, Number.isFinite(right) ? right : 0));
+    this.bassTarget = Math.max(0, Math.min(1, Number.isFinite(bass) ? bass : 0));
+  }
+
   _getFrontSleeveWorldPose() {
     this.crateGroup.updateMatrixWorld(true);
-    const localPos = new THREE.Vector3(0, 1.54, 0.68);
+    const localPos = new THREE.Vector3(0, 1.56, 0.68);
     const worldPos = localPos.clone().applyMatrix4(this.crateGroup.matrixWorld);
 
     const crateQuat = new THREE.Quaternion().setFromEuler(
@@ -1326,6 +1007,9 @@ export class Turntable3DScene {
 
   _getPlatterWorldPos() {
     this.turntableGroup.updateMatrixWorld(true);
+    if (this.platterTargetObj) {
+      return this.platterTargetObj.getWorldPosition(new THREE.Vector3());
+    }
     return this.platterLocalCenter.clone().applyMatrix4(this.turntableGroup.matrixWorld);
   }
 
@@ -1337,7 +1021,6 @@ export class Turntable3DScene {
     this.vinylMover.scale.setScalar(0.72);
   }
 
-  // Distinct, unmistakable 3D crate flip transition (active sleeve visibly pulls UP & FORWARD!)
   _updateCrateVisuals(dragPull = 0, immediate = false, flipDir = 0) {
     const n = this.sleeveMeshes.length;
     if (n === 0) return;
@@ -1347,15 +1030,13 @@ export class Turntable3DScene {
       let targetZ, targetY, targetRotX, targetRotZ;
 
       if (rel === 0) {
-        // Active front sleeve rises boldly UP and tilts forward toward the viewer!
         targetZ = 0.68 + Math.max(-0.16, Math.min(0.22, dragPull * 0.003));
-        targetY = 1.54 + Math.max(-0.14, Math.min(0.22, -dragPull * 0.0025));
+        targetY = 1.56 + Math.max(-0.14, Math.min(0.22, -dragPull * 0.0025));
         targetRotX = 0.04 + Math.max(-0.18, Math.min(0.22, dragPull * 0.003));
         targetRotZ = Math.max(-0.04, Math.min(0.04, dragPull * 0.0005));
       } else {
-        // Non-active sleeves sit lower and leaned neatly back in the wooden crate
         targetZ = 0.22 - (rel - 1) * 0.30;
-        targetY = 1.18;
+        targetY = 1.22;
         targetRotX = -0.18 - (rel - 1) * 0.03;
         targetRotZ = 0;
       }
@@ -1365,50 +1046,46 @@ export class Turntable3DScene {
         gsap.killTweensOf(mesh.rotation);
         mesh.position.set(0, targetY, targetZ);
         mesh.rotation.set(targetRotX, 0, targetRotZ);
+      } else if (rel === 0 && flipDir !== 0) {
+        gsap.killTweensOf(mesh.position);
+        gsap.killTweensOf(mesh.rotation);
+        const tl = gsap.timeline();
+        tl.to(mesh.position, {
+          y: targetY + 0.22,
+          z: targetZ + 0.08,
+          duration: 0.18,
+          ease: "power2.out",
+        }).to(mesh.position, {
+          y: targetY,
+          z: targetZ,
+          duration: 0.28,
+          ease: "back.out(1.4)",
+        });
+        gsap.to(mesh.rotation, {
+          x: targetRotX,
+          z: targetRotZ,
+          duration: 0.42,
+          ease: "back.out(1.3)",
+          overwrite: "auto",
+        });
       } else {
-        // Give the newly selected front sleeve a physical "pulled up out of the crate" spring arc!
-        if (rel === 0 && flipDir !== 0) {
-          gsap.killTweensOf(mesh.position);
-          gsap.killTweensOf(mesh.rotation);
-          const tl = gsap.timeline();
-          tl.to(mesh.position, {
-            y: targetY + 0.22,
-            z: targetZ + 0.08,
-            duration: 0.18,
-            ease: "power2.out",
-          }).to(mesh.position, {
-            y: targetY,
-            z: targetZ,
-            duration: 0.28,
-            ease: "back.out(1.4)",
-          });
-          gsap.to(mesh.rotation, {
-            x: targetRotX,
-            z: targetRotZ,
-            duration: 0.42,
-            ease: "back.out(1.3)",
-            overwrite: "auto",
-          });
-        } else {
-          gsap.to(mesh.position, {
-            y: targetY,
-            z: targetZ,
-            duration: 0.4,
-            ease: "power3.out",
-            overwrite: "auto",
-          });
-          gsap.to(mesh.rotation, {
-            x: targetRotX,
-            z: targetRotZ,
-            duration: 0.4,
-            ease: "power3.out",
-            overwrite: "auto",
-          });
-        }
+        gsap.to(mesh.position, {
+          y: targetY,
+          z: targetZ,
+          duration: 0.4,
+          ease: "power3.out",
+          overwrite: "auto",
+        });
+        gsap.to(mesh.rotation, {
+          x: targetRotX,
+          z: targetRotZ,
+          duration: 0.4,
+          ease: "power3.out",
+          overwrite: "auto",
+        });
       }
     });
 
-    // Keep peeking vinyl synced with active sleeve before first play
     if (this.loadedIndex === -1) {
       const tex = this.labelTextures.get(this.browseIndex);
       if (tex) {
@@ -1463,6 +1140,11 @@ export class Turntable3DScene {
       return;
     }
 
+    if (!this.dustCoverOpen) {
+      this.setDustCoverOpen(true);
+      this.callbacks.onDustCoverChange?.(true);
+    }
+
     const dur = this.reducedMotion ? 0.01 : 1;
     const tl = gsap.timeline();
     this.activeTimeline = tl;
@@ -1475,21 +1157,23 @@ export class Turntable3DScene {
       this.targetAngularVelocity = 0;
       this.callbacks.onStateChange?.("returning");
 
-      tl.to(this.armLiftGroup.rotation, {
-        x: this.ARM_LIFT_UP_X,
-        duration: 0.14 * dur,
-        ease: "power2.out",
-      });
-      tl.to(this.armSwingGroup.rotation, {
-        y: this.ARM_PARK_Y,
-        duration: 0.24 * dur,
-        ease: "power2.inOut",
-      });
-      tl.to(this.armLiftGroup.rotation, {
-        x: this.ARM_SEATED_X,
-        duration: 0.1 * dur,
-        ease: "power2.in",
-      });
+      if (this.armLiftGroup && this.armSwingGroup) {
+        tl.to(this.armLiftGroup.rotation, {
+          x: this.ARM_LIFT_UP_X,
+          duration: 0.14 * dur,
+          ease: "power2.out",
+        });
+        tl.to(this.armSwingGroup.rotation, {
+          y: this.ARM_PARK_Y,
+          duration: 0.24 * dur,
+          ease: "power2.inOut",
+        });
+        tl.to(this.armLiftGroup.rotation, {
+          x: this.ARM_SEATED_X,
+          duration: 0.1 * dur,
+          ease: "power2.in",
+        });
+      }
 
       tl.to(
         this.vinylMover.position,
@@ -1549,7 +1233,9 @@ export class Turntable3DScene {
       this.labelMat.map = tex;
       this.labelMat.needsUpdate = true;
 
-      const startPos = sleevePos.clone().addScaledVector(rightDir, switchingRecord ? 0.05 : 0.64);
+      const startPos = sleevePos
+        .clone()
+        .addScaledVector(rightDir, switchingRecord ? 0.05 : 0.64);
       this.vinylMover.position.copy(startPos);
       this.vinylMover.rotation.copy(sleeveEuler);
       this.vinylMover.scale.setScalar(0.72);
@@ -1619,21 +1305,23 @@ export class Turntable3DScene {
         this.callbacks.onStateChange?.("dropping_needle");
       });
 
-      tl.to(this.armLiftGroup.rotation, {
-        x: this.ARM_LIFT_UP_X,
-        duration: 0.16 * dur,
-        ease: "power2.out",
-      });
-      tl.to(this.armSwingGroup.rotation, {
-        y: this.ARM_OUTER_Y,
-        duration: 0.4 * dur,
-        ease: "power2.inOut",
-      });
-      tl.to(this.armLiftGroup.rotation, {
-        x: this.ARM_SEATED_X,
-        duration: 0.22 * dur,
-        ease: "power2.in",
-      });
+      if (this.armLiftGroup && this.armSwingGroup) {
+        tl.to(this.armLiftGroup.rotation, {
+          x: this.ARM_LIFT_UP_X,
+          duration: 0.16 * dur,
+          ease: "power2.out",
+        });
+        tl.to(this.armSwingGroup.rotation, {
+          y: this.ARM_OUTER_Y,
+          duration: 0.4 * dur,
+          ease: "power2.inOut",
+        });
+        tl.to(this.armLiftGroup.rotation, {
+          x: this.ARM_SEATED_X,
+          duration: 0.22 * dur,
+          ease: "power2.in",
+        });
+      }
 
       tl.call(() => {
         this.callbacks.onNeedleLanded?.(index);
@@ -1649,26 +1337,31 @@ export class Turntable3DScene {
     }
     this.isPlaying = false;
     this.targetAngularVelocity = 0;
+    this.vuTargetL = 0;
+    this.vuTargetR = 0;
+    this.bassTarget = 0;
 
     const dur = this.reducedMotion ? 0.01 : 1;
     const tl = gsap.timeline();
     this.activeTimeline = tl;
 
-    tl.to(this.armLiftGroup.rotation, {
-      x: this.ARM_LIFT_UP_X,
-      duration: 0.16 * dur,
-      ease: "power2.out",
-    });
-    tl.to(this.armSwingGroup.rotation, {
-      y: this.ARM_PARK_Y,
-      duration: 0.32 * dur,
-      ease: "power2.inOut",
-    });
-    tl.to(this.armLiftGroup.rotation, {
-      x: this.ARM_SEATED_X,
-      duration: 0.14 * dur,
-      ease: "power2.in",
-    });
+    if (this.armLiftGroup && this.armSwingGroup) {
+      tl.to(this.armLiftGroup.rotation, {
+        x: this.ARM_LIFT_UP_X,
+        duration: 0.16 * dur,
+        ease: "power2.out",
+      });
+      tl.to(this.armSwingGroup.rotation, {
+        y: this.ARM_PARK_Y,
+        duration: 0.32 * dur,
+        ease: "power2.inOut",
+      });
+      tl.to(this.armLiftGroup.rotation, {
+        x: this.ARM_SEATED_X,
+        duration: 0.14 * dur,
+        ease: "power2.in",
+      });
+    }
     this.callbacks.onStateChange?.("paused");
   }
 
@@ -1693,42 +1386,65 @@ export class Turntable3DScene {
     const tl = gsap.timeline();
     this.activeTimeline = tl;
 
-    tl.to(this.armLiftGroup.rotation, {
-      x: this.ARM_LIFT_UP_X,
-      duration: 0.15 * dur,
-      ease: "power2.out",
-    });
-    tl.to(this.armSwingGroup.rotation, {
-      y: targetArmY,
-      duration: 0.36 * dur,
-      ease: "power2.inOut",
-    });
-    tl.to(this.armLiftGroup.rotation, {
-      x: this.ARM_SEATED_X,
-      duration: 0.2 * dur,
-      ease: "power2.in",
-    });
+    if (this.armLiftGroup && this.armSwingGroup) {
+      tl.to(this.armLiftGroup.rotation, {
+        x: this.ARM_LIFT_UP_X,
+        duration: 0.15 * dur,
+        ease: "power2.out",
+      });
+      tl.to(this.armSwingGroup.rotation, {
+        y: targetArmY,
+        duration: 0.36 * dur,
+        ease: "power2.inOut",
+      });
+      tl.to(this.armLiftGroup.rotation, {
+        x: this.ARM_SEATED_X,
+        duration: 0.2 * dur,
+        ease: "power2.in",
+      });
+    }
     tl.call(() => {
       this.callbacks.onNeedleLanded?.(this.loadedIndex);
       this.callbacks.onStateChange?.("playing");
     });
   }
 
-  setVolumeKnob(level) {
-    if (!this.volumeKnobGroup) return;
+  setVolumeKnob(level, immediate = false) {
     const clamped = Math.max(0, Math.min(1, level));
+    this.currentVolumeLevel = clamped;
     const angle = (0.75 - clamped * 1.5) * Math.PI;
-    gsap.to(this.volumeKnobGroup.rotation, {
-      y: angle,
-      duration: 0.16,
-      ease: "power2.out",
-      overwrite: "auto",
-    });
+
+    if (this.volumeKnobGroup) {
+      if (immediate) {
+        this.volumeKnobGroup.rotation.y = angle;
+      } else {
+        gsap.to(this.volumeKnobGroup.rotation, {
+          y: angle,
+          duration: 0.16,
+          ease: "power2.out",
+          overwrite: "auto",
+        });
+      }
+    }
+
+    if (this.ampGainKnob) {
+      const ampAngleZ = (0.75 - clamped * 1.5) * Math.PI;
+      if (immediate) {
+        this.ampGainKnob.rotation.z = ampAngleZ;
+      } else {
+        gsap.to(this.ampGainKnob.rotation, {
+          z: ampAngleZ,
+          duration: 0.18,
+          ease: "power2.out",
+          overwrite: "auto",
+        });
+      }
+    }
   }
 
   setProgress(ratio) {
     this.progress = Math.max(0, Math.min(1, ratio));
-    if (this.isPlaying && !this.activeTimeline?.isActive()) {
+    if (this.isPlaying && this.armSwingGroup && !this.activeTimeline?.isActive()) {
       const targetArmY =
         this.ARM_OUTER_Y + this.progress * (this.ARM_INNER_Y - this.ARM_OUTER_Y);
       this.armSwingGroup.rotation.y = targetArmY;
@@ -1740,35 +1456,75 @@ export class Turntable3DScene {
     this.camera.aspect = aspect;
 
     if (aspect < 1.05) {
-      this.turntableGroup.position.set(0.0, 0, 1.48);
-      this.crateGroup.position.set(0.0, 0, -2.18);
-      this.crateGroup.rotation.y = 0.05;
-      this.baseCamPos.set(0.0, 10.6, 12.2);
-      this.camTarget.set(0.0, 0.38, -0.1);
+      // Mobile portrait: clean stacked layout with flanking rear studio monitors
+      this.crateGroup.position.set(-2.05, 0, -2.55);
+      this.crateGroup.rotation.y = 0.12;
+      this.ampGroup.position.set(2.10, 0, -2.45);
+      this.ampGroup.rotation.y = -0.14;
+      this.turntableGroup.position.set(0.0, 0, 1.65);
+      this.turntableGroup.rotation.y = 0.0;
+      this.speakerLGroup.position.set(-4.35, 0, -3.55);
+      this.speakerLGroup.rotation.y = 0.28;
+      this.speakerRGroup.position.set(4.45, 0, -3.55);
+      this.speakerRGroup.rotation.y = -0.28;
+      this.baseCamPos.set(0.0, 12.2, 16.4);
+      this.camTarget.set(0.0, 0.72, -0.45);
     } else if (aspect < 1.45) {
-      this.turntableGroup.position.set(1.25, 0, 0.08);
-      this.crateGroup.position.set(-2.65, 0, 0.24);
-      this.crateGroup.rotation.y = 0.24;
-      this.baseCamPos.set(0.0, 7.6, 10.1);
-      this.camTarget.set(-0.08, 0.48, 0.14);
+      // Tablet / compact desktop
+      this.crateGroup.position.set(-4.22, 0, 0.36);
+      this.crateGroup.rotation.y = 0.22;
+      this.turntableGroup.position.set(0.0, 0, 0.08);
+      this.turntableGroup.rotation.y = 0.0;
+      this.ampGroup.position.set(4.62, 0, 0.18);
+      this.ampGroup.rotation.y = -0.20;
+      this.speakerLGroup.position.set(-5.05, 0, -2.35);
+      this.speakerLGroup.rotation.y = 0.28;
+      this.speakerRGroup.position.set(5.35, 0, -2.35);
+      this.speakerRGroup.rotation.y = -0.28;
+      this.baseCamPos.set(0.12, 7.6, 15.6);
+      this.camTarget.set(0.12, 0.85, -0.15);
     } else {
-      this.turntableGroup.position.set(1.42, 0, 0.04);
-      this.crateGroup.position.set(-2.92, 0, 0.22);
-      this.crateGroup.rotation.y = 0.28;
-      this.baseCamPos.set(0.0, 6.7, 8.7);
-      this.camTarget.set(-0.05, 0.52, 0.12);
+      // Wide desktop hero: Crate (L) · Turntable (C) · Tube Amp (R) + Rear Studio Monitors
+      this.crateGroup.position.set(-4.35, 0, 0.34);
+      this.crateGroup.rotation.y = 0.24;
+      this.turntableGroup.position.set(0.0, 0, 0.08);
+      this.turntableGroup.rotation.y = 0.0;
+      this.ampGroup.position.set(4.72, 0, 0.16);
+      this.ampGroup.rotation.y = -0.22;
+      this.speakerLGroup.position.set(-5.35, 0, -2.42);
+      this.speakerLGroup.rotation.y = 0.30;
+      this.speakerRGroup.position.set(5.65, 0, -2.42);
+      this.speakerRGroup.rotation.y = -0.30;
+      this.baseCamPos.set(0.12, 6.4, 13.4);
+      this.camTarget.set(0.12, 0.90, -0.18);
     }
 
     this.camera.updateProjectionMatrix();
+    this._rebuildInterconnectCables();
 
     if (this.loadedIndex === -1 && this.vinylMover) {
       this._parkVinylInFrontSleeve(true);
-    } else if (this.loadedIndex >= 0 && this.vinylMover && !this.activeTimeline?.isActive()) {
+    } else if (
+      this.loadedIndex >= 0 &&
+      this.vinylMover &&
+      !this.activeTimeline?.isActive()
+    ) {
       this.vinylMover.position.copy(this._getPlatterWorldPos());
     }
   }
 
-  _bindResizeAndParallax() {
+  _hitTestCanvas(clientX, clientY) {
+    if (!this.interactiveTargets.length) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    this.hitNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.hitNDC.y = -(((clientY - rect.top) / rect.height) * 2 - 1);
+    this.raycaster.setFromCamera(this.hitNDC, this.camera);
+    const hits = this.raycaster.intersectObjects(this.interactiveTargets, false);
+    return hits.length ? hits[0].object.userData.interactiveAction || null : null;
+  }
+
+  _bindResizeParallaxAndRaycasting() {
     this._onResize = () => {
       const parent = this.canvas.parentElement;
       if (!parent) return;
@@ -1784,14 +1540,82 @@ export class Turntable3DScene {
       this._resizeObserver.observe(this.canvas.parentElement);
     }
 
-    this._onPointerMove = (e) => {
-      if (this.reducedMotion) return;
-      const rect = this.canvas.getBoundingClientRect();
-      this.pointerNDC.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-      this.pointerNDC.y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
+    this._onWindowPointerMove = (e) => {
+      if (this.isDraggingKnob) {
+        const dx = e.clientX - this.knobDragStartX;
+        const dy = this.knobDragStartY - e.clientY;
+        const delta = (dx + dy) / 140;
+        const nextVol = Math.max(0, Math.min(1, this.knobDragStartVol + delta));
+        this.callbacks.onVolumeDrag?.(nextVol);
+        return;
+      }
+
+      if (!this.reducedMotion) {
+        const rect = this.canvas.getBoundingClientRect();
+        this.pointerNDC.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+        this.pointerNDC.y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
+      }
     };
 
-    window.addEventListener("pointermove", this._onPointerMove, { passive: true });
+    this._onCanvasPointerMove = (e) => {
+      if (this.isDraggingKnob) return;
+      const action = this._hitTestCanvas(e.clientX, e.clientY);
+      if (action === "drag_volume") {
+        this.canvas.style.cursor = "ew-resize";
+      } else if (action) {
+        this.canvas.style.cursor = "pointer";
+      } else {
+        this.canvas.style.cursor = "";
+      }
+    };
+
+    this._onCanvasPointerDown = (e) => {
+      if (e.button !== 0) return;
+      this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      const action = this._hitTestCanvas(e.clientX, e.clientY);
+      if (action === "drag_volume") {
+        this.isDraggingKnob = true;
+        this.knobDragStartX = e.clientX;
+        this.knobDragStartY = e.clientY;
+        this.knobDragStartVol = this.currentVolumeLevel;
+        this.canvas.style.cursor = "ew-resize";
+        try {
+          this.canvas.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+    };
+
+    this._onCanvasPointerUp = (e) => {
+      if (this.isDraggingKnob) {
+        this.isDraggingKnob = false;
+        this.canvas.style.cursor = "";
+        try {
+          this.canvas.releasePointerCapture(e.pointerId);
+        } catch (_) {}
+        return;
+      }
+
+      const dist = Math.hypot(
+        e.clientX - this.pointerDownPos.x,
+        e.clientY - this.pointerDownPos.y
+      );
+      if (dist > 8) return; // ignore drags
+
+      const action = this._hitTestCanvas(e.clientX, e.clientY);
+      if (action === "toggle_play") {
+        this.callbacks.onPlatterClick?.();
+      } else if (action === "toggle_cover") {
+        const open = this.toggleDustCover();
+        this.callbacks.onDustCoverChange?.(open);
+      } else if (action === "toggle_amp") {
+        this.toggleAmpPower();
+      }
+    };
+
+    window.addEventListener("pointermove", this._onWindowPointerMove, { passive: true });
+    this.canvas.addEventListener("pointermove", this._onCanvasPointerMove, { passive: true });
+    this.canvas.addEventListener("pointerdown", this._onCanvasPointerDown);
+    this.canvas.addEventListener("pointerup", this._onCanvasPointerUp);
   }
 
   _animate(now) {
@@ -1801,27 +1625,109 @@ export class Turntable3DScene {
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
 
+    // 1. Platter & Vinyl 33⅓ RPM inertia spin
     const accel = this.targetAngularVelocity > this.angularVelocity ? 4.2 : 2.6;
     this.angularVelocity +=
       (this.targetAngularVelocity - this.angularVelocity) * Math.min(1, dt * accel);
 
     if (Math.abs(this.angularVelocity) > 0.005) {
       const step = this.angularVelocity * dt;
-      this.platterGroup.rotation.y -= step;
+      if (this.platterGroup) this.platterGroup.rotation.y -= step;
       if (this.loadedIndex >= 0 && !this.activeTimeline?.isActive()) {
         this.vinylSpinGroup.rotation.y -= step;
       }
     }
 
-    const targetEmissive = this.isPlaying ? 2.2 : 0.1;
-    this.ledMat.emissiveIntensity +=
-      (targetEmissive - this.ledMat.emissiveIntensity) * Math.min(1, dt * 6);
+    // 2. Turntable Strobe Pilot LED
+    if (this.strobeLedMat) {
+      const targetEmissive = this.isPlaying ? 3.2 : 0.25;
+      this.strobeLedMat.emissiveIntensity +=
+        (targetEmissive - this.strobeLedMat.emissiveIntensity) * Math.min(1, dt * 6);
+    }
 
-    this.smoothPointer.x += (this.pointerNDC.x - this.smoothPointer.x) * Math.min(1, dt * 3.5);
-    this.smoothPointer.y += (this.pointerNDC.y - this.smoothPointer.y) * Math.min(1, dt * 3.5);
+    // 3. Ballistic Analog VU Meter Needles (active when playing & amp powered ON)
+    const stepVU = (current, target, vel) => {
+      const stiffness = target > current ? 155 : 52;
+      const damping = target > current ? 17 : 12;
+      const force = (target - current) * stiffness - vel * damping;
+      const nextVel = vel + force * dt;
+      const nextVal = Math.max(0, Math.min(1.04, current + nextVel * dt));
+      return [nextVal, nextVel];
+    };
+
+    const vuActive = this.isPlaying && this.ampPowered;
+    [this.vuCurrentL, this.vuVelocityL] = stepVU(
+      this.vuCurrentL,
+      vuActive ? this.vuTargetL : 0,
+      this.vuVelocityL
+    );
+    [this.vuCurrentR, this.vuVelocityR] = stepVU(
+      this.vuCurrentR,
+      vuActive ? this.vuTargetR : 0,
+      this.vuVelocityR
+    );
+
+    if (this.vuNeedleL) {
+      this.vuNeedleL.rotation.z = THREE.MathUtils.lerp(
+        this.VU_REST_Z,
+        this.VU_PEAK_Z,
+        this.vuCurrentL
+      );
+    }
+    if (this.vuNeedleR) {
+      this.vuNeedleR.rotation.z = THREE.MathUtils.lerp(
+        this.VU_REST_Z,
+        this.VU_PEAK_Z,
+        this.vuCurrentR
+      );
+    }
+
+    // 4. Vacuum Tube Warm Tungsten Glow + Amp Pilot Lamp + Backlit VU Lamps
+    const avgLevel = (this.vuCurrentL + this.vuCurrentR) * 0.5;
+    const subtleFlicker = 1.0 + Math.sin(now * 0.0045) * 0.04;
+    const targetTubeGlow = this.ampPowered
+      ? (this.isPlaying ? 4.8 + avgLevel * 2.6 : 2.8) * subtleFlicker
+      : 0.05;
+    for (const mat of this.tubeGlowMats) {
+      mat.emissiveIntensity +=
+        (targetTubeGlow - mat.emissiveIntensity) * Math.min(1, dt * 4.2);
+    }
+    const targetLightInt = this.ampPowered
+      ? (this.isPlaying ? 1.15 + avgLevel * 0.85 : 0.65) * subtleFlicker
+      : 0.0;
+    for (const light of this.tubeLights) {
+      light.intensity += (targetLightInt - light.intensity) * Math.min(1, dt * 4.2);
+    }
+    const targetVuLamp = this.ampPowered
+      ? this.isPlaying
+        ? 1.42 + avgLevel * 0.16
+        : 1.08
+      : 0.08;
+    for (const vmat of this.vuFaceMats) {
+      vmat.emissiveIntensity +=
+        (targetVuLamp - vmat.emissiveIntensity) * Math.min(1, dt * 4.2);
+    }
+    if (this.ampPilotMat) {
+      const targetPilot = this.ampPowered ? 3.2 : 0.05;
+      this.ampPilotMat.emissiveIntensity +=
+        (targetPilot - this.ampPilotMat.emissiveIntensity) * Math.min(1, dt * 6);
+    }
+
+    // 5. Sub-Bass Speaker Woofer Micro-Excursion
+    const targetBass = vuActive ? this.bassTarget : 0;
+    this.bassCurrent += (targetBass - this.bassCurrent) * Math.min(1, dt * 24);
+    const excursion = this.bassCurrent * 0.055;
+    if (this.wooferConeL) this.wooferConeL.position.z = this.wooferBaseZL + excursion;
+    if (this.wooferConeR) this.wooferConeR.position.z = this.wooferBaseZR + excursion;
+
+    // 6. Gentle Camera Studio Parallax
+    this.smoothPointer.x +=
+      (this.pointerNDC.x - this.smoothPointer.x) * Math.min(1, dt * 3.5);
+    this.smoothPointer.y +=
+      (this.pointerNDC.y - this.smoothPointer.y) * Math.min(1, dt * 3.5);
     this.camera.position.set(
-      this.baseCamPos.x + this.smoothPointer.x * 0.24,
-      this.baseCamPos.y - this.smoothPointer.y * 0.13,
+      this.baseCamPos.x + this.smoothPointer.x * 0.28,
+      this.baseCamPos.y - this.smoothPointer.y * 0.14,
       this.baseCamPos.z
     );
     this.camera.lookAt(this.camTarget);
@@ -1833,8 +1739,12 @@ export class Turntable3DScene {
     this.disposed = true;
     cancelAnimationFrame(this._rafId);
     this._resizeObserver?.disconnect();
-    window.removeEventListener("pointermove", this._onPointerMove);
+    window.removeEventListener("pointermove", this._onWindowPointerMove);
+    this.canvas.removeEventListener("pointermove", this._onCanvasPointerMove);
+    this.canvas.removeEventListener("pointerdown", this._onCanvasPointerDown);
+    this.canvas.removeEventListener("pointerup", this._onCanvasPointerUp);
     this.activeTimeline?.kill();
+    this.dracoLoader?.dispose();
     this.renderer.dispose();
   }
 }

@@ -28,6 +28,18 @@
     <meta name="twitter:description" content="Official website of 4Th. Stream new singles and upcoming EPs.">
     <meta name="twitter:image" content="https://4thmusic.studio/assets/images/About_Image.jpg">
 
+    <!-- Critical Cold-Load Performance Preconnects & Preloads (< 2-4s First Load) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+
+    <link rel="preload" as="image" href="assets/images/MainImage.webp" fetchpriority="high">
+    <link rel="preload" as="fetch" href="assets/models/turntable.glb" crossorigin="anonymous">
+    <link rel="preload" as="fetch" href="assets/models/tube-amp.glb" crossorigin="anonymous">
+    <link rel="preload" as="fetch" href="assets/models/record-crate.glb" crossorigin="anonymous">
+    <link rel="preload" as="fetch" href="assets/models/speaker.glb" crossorigin="anonymous">
+
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -54,29 +66,17 @@
     }
     </script>
 
-    <!-- #region Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+    <!-- Consolidated Google Fonts (Single Request, swap enabled) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400..800;1,400..700&display=swap" rel="stylesheet">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet">
-    <!-- #endregion -->
+    <!-- Non-Blocking FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
 
-    <!-- #region FontAwesome Icons (Müzik Çalar ve Arayüz İkonları için) -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- #endregion -->
-
-    <!-- #region Tailwind CSS -->
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <!-- #endregion -->
-
-    <!-- #region Custom Styles (Compiled Tailwind v4 + Custom Turntable Styles) -->
+    <!-- Compiled Static Tailwind v4 + Studio Styles (Zero Runtime Compiler Overhead) -->
     <link rel="stylesheet" href="css/output.css">
-    <!-- #endregion -->
 
-    <!-- #region Three.js + GSAP Import Map (Static Vercel Ready — Zero Build Step) -->
+    <!-- Three.js + GSAP Import Map -->
     <script type="importmap">
     {
       "imports": {
@@ -86,60 +86,82 @@
       }
     }
     </script>
-    <!-- #endregion -->
 
-    <!-- #region Vercel Analytics -->
+    <!-- Vercel Analytics -->
     <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
     <script defer src="/_vercel/insights/script.js"></script>
-    <!-- #endregion -->
 </head>
 <body class="bg-zinc-950 text-stone-200 font-sans antialiased">
 
-    <!-- Hero Section -->
-    <section class="hero-container w-full relative min-h-screen flex flex-col justify-between">
-        <!-- Navbar: responsive -->
-        <header class="navbar w-full flex justify-between items-center z-10">
-            <div class="navbar__logo">
-                <a href="index.html" class="text-xl md:text-2xl font-semibold tracking-wider hover:opacity-80 transition-opacity">4Th</a>
+    <!-- Full-Screen Editorial Studio Navigation Drawer -->
+    <nav id="studio-menu" class="studio-menu" aria-hidden="true" aria-label="Primary Navigation">
+        <div class="studio-menu__inner">
+            <p class="studio-menu__eyebrow">4Th · Independent Studio</p>
+            <ul class="studio-menu__list">
+                <li><a href="#top" class="studio-menu__link">Home</a></li>
+                <li><a href="#player" class="studio-menu__link">3D Listening Room</a></li>
+                <li><a href="#releases" class="studio-menu__link">Releases &amp; EP</a></li>
+                <li><a href="#about" class="studio-menu__link">The Sound</a></li>
+            </ul>
+            <div class="studio-menu__socials">
+                <a href="https://open.spotify.com/artist/75oJKpP7nNrboNgYrXHqM1?si=pNH9bcDSQXSHp-wWFbDleQ" target="_blank" rel="noopener noreferrer" aria-label="Spotify"><i class="fa-brands fa-spotify"></i> Spotify</a>
+                <a href="https://www.youtube.com/@ea4thquake" target="_blank" rel="noopener noreferrer" aria-label="YouTube"><i class="fa-brands fa-youtube"></i> YouTube</a>
+                <a href="https://www.instagram.com/ea4thquake/" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><i class="fa-brands fa-instagram"></i> Instagram</a>
             </div>
+        </div>
+    </nav>
 
-            <button class="menu-btn flex flex-col justify-between w-8 h-6 group cursor-pointer focus:outline-none" aria-label="Open Menu">
-                <span class="navbar__menu-line w-full h-[4px] bg-stone-300 rounded transition-transform group-hover:bg-white"></span>
-                <span class="navbar__menu-line w-full h-[4px] bg-stone-300 rounded transition-transform group-hover:bg-white"></span>
-                <span class="navbar__menu-line w-full h-[4px] bg-stone-300 rounded transition-transform group-hover:bg-white"></span>
-            </button>
-        </header>
+    <!-- Fixed Scroll-Aware Navbar -->
+    <header class="navbar w-full flex justify-between items-center">
+        <div class="navbar__logo">
+            <a href="#top" class="text-xl md:text-2xl font-semibold tracking-wider hover:opacity-80 transition-opacity">4Th</a>
+        </div>
 
+        <button
+            class="menu-btn flex flex-col justify-between w-8 h-6 group cursor-pointer focus:outline-none"
+            type="button"
+            aria-label="Open Menu"
+            aria-controls="studio-menu"
+            aria-expanded="false"
+        >
+            <span class="navbar__menu-line w-full h-[3px] bg-stone-300 rounded transition-transform group-hover:bg-white"></span>
+            <span class="navbar__menu-line w-full h-[3px] bg-stone-300 rounded transition-transform group-hover:bg-white"></span>
+            <span class="navbar__menu-line w-full h-[3px] bg-stone-300 rounded transition-transform group-hover:bg-white"></span>
+        </button>
+    </header>
+
+    <!-- Hero Section -->
+    <section id="top" class="hero-container w-full relative min-h-screen flex flex-col justify-between">
         <main class="hero-main flex-1 flex flex-col justify-center items-center text-center">
             <div class="max-w-xl mx-auto space-y-2 md:space-y-4">
-                <p class="text-xs sm:text-sm md:text-base uppercase tracking-[0.25em] text-stone-300/80 font-['DM_Sans']">The New Single</p>
+                <p class="text-xs sm:text-sm md:text-base uppercase tracking-[0.25em] text-stone-300/80">The New Single</p>
 
                 <h1 class="text-5xl sm:text-7xl md:text-8xl lg:text-9xl font-['Playfair_Display'] text-[#e6dfd3] leading-none tracking-tight">
-                    Open <br class="">Strings
+                    Open <br>Strings
                 </h1>
             </div>
 
             <div class="social-cap flex space-x-4 gap-10 text-2xl">
                 <div class="social">
-                    <a href="https://open.spotify.com/artist/75oJKpP7nNrboNgYrXHqM1?si=pNH9bcDSQXSHp-wWFbDleQ"><i class="fa-brands fa-spotify"></i></a>
+                    <a href="https://open.spotify.com/artist/75oJKpP7nNrboNgYrXHqM1?si=pNH9bcDSQXSHp-wWFbDleQ" target="_blank" rel="noopener noreferrer" aria-label="Spotify"><i class="fa-brands fa-spotify"></i></a>
                 </div> 
                 <div class="social">
-                    <a href="https://www.youtube.com/@ea4thquake"><i class="fa-brands fa-youtube"></i></a>
+                    <a href="https://www.youtube.com/@ea4thquake" target="_blank" rel="noopener noreferrer" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
                 </div>
                 <div class="social">
-                    <a href="https://www.instagram.com/ea4thquake/"><i class="fa-brands fa-instagram text-2xl"></i></a>
+                    <a href="https://www.instagram.com/ea4thquake/" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><i class="fa-brands fa-instagram text-2xl"></i></a>
                 </div>
             </div>
         </main>
     </section>
   
-    <!-- Player Section: 4Th Smoked-Walnut 3D Studio Turntable & Record Crate -->
+    <!-- Player Section: 4Th Smoked-Walnut 3D Studio Turntable, Tube Amp & Studio Monitors -->
     <section id="player" class="turntable-section w-full min-h-screen flex flex-col items-center justify-center relative">
-        <div class="turntable-shell w-full max-w-[1240px] mx-auto px-4 sm:px-8 lg:px-12 py-12 flex flex-col items-center">
+        <div class="turntable-shell w-full max-w-[1280px] mx-auto px-4 sm:px-8 lg:px-12 py-12 flex flex-col items-center">
 
             <!-- 3D WebGL Studio Stage -->
             <div class="turntable-stage relative w-full">
-                <canvas id="turntable-canvas" class="turntable-canvas w-full h-full block" aria-label="4Th 3D Ceviz Pikap ve Plak Kasası"></canvas>
+                <canvas id="turntable-canvas" class="turntable-canvas w-full h-full block" aria-label="4Th 3D Ceviz Pikap, Şeffaf Toz Kapağı, Plak Kasası, Tüplü Amfi ve Hoparlörler"></canvas>
 
                 <!-- Tactile Crate Interaction Overlay (Positioned over the 3D Walnut Record Crate) -->
                 <div
@@ -159,8 +181,8 @@
                 </div>
             </div>
 
-            <!-- Unboxed Editorial Transport Bar (No AI Pills — Pure Hairline Studio Craft) -->
-            <div class="turntable-chrome w-full max-w-[740px] mt-3 sm:mt-5">
+            <!-- Unboxed Editorial Transport Bar -->
+            <div class="turntable-chrome w-full max-w-[820px] mt-3 sm:mt-5">
                 <div class="turntable-chrome-top">
                     <div class="min-w-0">
                         <h2 id="player__title-text" class="turntable-title font-['Playfair_Display'] text-[#e6dfd3] truncate">
@@ -173,8 +195,8 @@
                     </div>
 
                     <div class="turntable-controls-right">
-                        <!-- Bare Hairline Volume Control (synced with 3D rotary knob) -->
-                        <div class="turntable-volume" title="Volume">
+                        <!-- Bare Hairline Volume Control (synced with 3D turntable & amp knobs) -->
+                        <div class="turntable-volume" title="Volume (or drag 3D knob)">
                             <button
                                 id="player__mute-btn"
                                 type="button"
@@ -202,14 +224,36 @@
                         <span class="turntable-divider" aria-hidden="true"></span>
 
                         <button
+                            id="player__amp-btn"
+                            type="button"
+                            class="turntable-fx-btn"
+                            aria-pressed="true"
+                            title="Toggle Tube Amp power & warm analog EQ"
+                        >
+                            <span class="turntable-fx-dot" aria-hidden="true"></span>
+                            <span class="turntable-fx-label">Tube Amp</span>
+                        </button>
+
+                        <button
+                            id="player__cover-btn"
+                            type="button"
+                            class="turntable-fx-btn"
+                            aria-pressed="true"
+                            title="Open or close acrylic dust cover"
+                        >
+                            <span class="turntable-fx-dot" aria-hidden="true"></span>
+                            <span class="turntable-fx-label">Cover</span>
+                        </button>
+
+                        <button
                             id="player__fx-btn"
                             type="button"
                             class="turntable-fx-btn"
                             aria-pressed="true"
-                            title="Toggle needle drop & crate sound"
+                            title="Toggle needle drop, crackle & crate sound"
                         >
                             <span class="turntable-fx-dot" aria-hidden="true"></span>
-                            <span class="turntable-fx-label">Needle FX</span>
+                            <span class="turntable-fx-label">Vinyl FX</span>
                         </button>
 
                         <button id="player__play-btn" class="turntable-play-btn" aria-label="Play">
@@ -234,20 +278,100 @@
         </div>
     </section>
 
-    <audio id="player__audio" preload="metadata"></audio>
+    <audio id="player__audio" preload="metadata" crossorigin="anonymous"></audio>
 
+    <!-- Releases & Upcoming EP Showcase Section -->
+    <section id="releases" class="releases-section w-full py-24 px-6 sm:px-10">
+        <div class="releases-shell max-w-[1120px] mx-auto">
+            <div class="releases-header">
+                <div>
+                    <p class="releases-eyebrow">Catalog &amp; Pressings</p>
+                    <h2 class="releases-heading font-['Playfair_Display'] text-[#e6dfd3]">Releases</h2>
+                </div>
+                <div class="releases-upcoming">
+                    <span class="releases-upcoming__tag">Upcoming EP · Sep 28, 2026</span>
+                    <p class="releases-upcoming__title font-['Playfair_Display']">Let Me Tell You a Story</p>
+                </div>
+            </div>
+
+            <div class="releases-list">
+                <!-- Release 01 -->
+                <article class="release-row">
+                    <div class="release-row__cover">
+                        <img src="assets/images/4AM.webp" alt="4AM (Demo) Cover Art" loading="lazy" decoding="async">
+                    </div>
+                    <div class="release-row__info">
+                        <span class="release-row__num">01 · DEMO</span>
+                        <h3 class="release-row__title font-['Playfair_Display']">4AM (Demo)</h3>
+                        <p class="release-row__meta">Recorded &amp; produced independently at 4Th Studio · 1:01</p>
+                    </div>
+                    <div class="release-row__actions">
+                        <button type="button" class="release-spin-btn" data-spin-track="4am-demo">
+                            <i class="fa-solid fa-compact-disc" aria-hidden="true"></i>
+                            <span>Spin on Turntable</span>
+                        </button>
+                        <a class="release-ext-link" href="https://open.spotify.com/artist/75oJKpP7nNrboNgYrXHqM1" target="_blank" rel="noopener noreferrer" aria-label="Listen on Spotify">
+                            <i class="fa-brands fa-spotify"></i>
+                        </a>
+                    </div>
+                </article>
+
+                <!-- Release 02 -->
+                <article class="release-row">
+                    <div class="release-row__cover">
+                        <img src="assets/images/DrunkAt4AM.webp" alt="Drunk at 4AM Cover Art" loading="lazy" decoding="async">
+                    </div>
+                    <div class="release-row__info">
+                        <span class="release-row__num">02 · SINGLE</span>
+                        <h3 class="release-row__title font-['Playfair_Display']">Drunk at 4AM</h3>
+                        <p class="release-row__meta">Alternative / Indie · Master Pressing · 2:40</p>
+                    </div>
+                    <div class="release-row__actions">
+                        <button type="button" class="release-spin-btn" data-spin-track="drunk-at-4am">
+                            <i class="fa-solid fa-compact-disc" aria-hidden="true"></i>
+                            <span>Spin on Turntable</span>
+                        </button>
+                        <a class="release-ext-link" href="https://open.spotify.com/artist/75oJKpP7nNrboNgYrXHqM1" target="_blank" rel="noopener noreferrer" aria-label="Listen on Spotify">
+                            <i class="fa-brands fa-spotify"></i>
+                        </a>
+                    </div>
+                </article>
+
+                <!-- Release 03 -->
+                <article class="release-row">
+                    <div class="release-row__cover release-row__cover--mono">
+                        <span class="font-['Playfair_Display']">OS</span>
+                    </div>
+                    <div class="release-row__info">
+                        <span class="release-row__num">03 · NEW SINGLE</span>
+                        <h3 class="release-row__title font-['Playfair_Display']">Open Strings</h3>
+                        <p class="release-row__meta">Streaming now on Spotify, YouTube &amp; Apple Music</p>
+                    </div>
+                    <div class="release-row__actions">
+                        <a class="release-spin-btn" href="https://open.spotify.com/artist/75oJKpP7nNrboNgYrXHqM1" target="_blank" rel="noopener noreferrer">
+                            <i class="fa-brands fa-spotify" aria-hidden="true"></i>
+                            <span>Stream Release</span>
+                        </a>
+                        <a class="release-ext-link" href="https://www.youtube.com/@ea4thquake" target="_blank" rel="noopener noreferrer" aria-label="Watch on YouTube">
+                            <i class="fa-brands fa-youtube"></i>
+                        </a>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
 
     <!-- About Section -->
-    <section class="about w-full min-h-screen flex items-center justify-center">
+    <section id="about" class="about w-full min-h-screen flex items-center justify-center">
         <div class="about__container w-full flex items-center justify-center gap-8 flex-row max-md:flex-col max-sm:flex-col lg:flex-row ">
             <div class="about__image-container w-12/16">
                 <div class="about__image-wrapper w-full aspect-[3/5] overflow-hidden">
-                    <img class="about__image w-full h-full object-cover object-center rounded-4xl" src="assets/images/AboutImage.webp" alt="4Th Band Profile">
+                    <img class="about__image w-full h-full object-cover object-center rounded-4xl" src="assets/images/AboutImage.webp" alt="4Th Band Profile" loading="lazy" decoding="async">
                 </div>
             </div>
             <div class="about__content w-4/16 md:w-4/16 max-md:w-8/12">
                 <div class="about__title-container">
-                    <span class="about__title text-4xl font-bold font-[Playfair]">The Sound <br> <span class="about__subtitle italic text-neutral-600">4Th</span></span>
+                    <span class="about__title text-4xl font-bold font-['Playfair_Display']">The Sound <br> <span class="about__subtitle italic text-neutral-500">4Th</span></span>
                 </div>
 
                 <div class="about__description leading-[2] text-lg text-stone-300 ">
@@ -257,16 +381,35 @@
                     <p class="font-bold text-2xl">New EP Let Me Tell You a Story.<br> Out September 28, 2026.</p>
                 </div>
 
-                <div class="about__signature-container w-full flex flex-col items-start">
-                    <p class="about__signature-text text-5xl font-bold font-[Playfair] italic tracking-widest text-neutral-600text-center opacity-90">514.</p>
-                    <div class="about__signature-line w-24 h-1 bg-stone-200 rounded-lg shadow-[0_0_12px_rgba(59,130,246,0.8)]"></div>
+                <div class="about__signature-container inline-flex flex-col items-stretch">
+                    <p class="about__signature-text text-5xl font-bold font-['Playfair_Display'] italic tracking-widest opacity-90">514.</p>
+                    <div class="about__signature-line h-[3px] bg-stone-200 rounded-full shadow-[0_0_12px_rgba(200,164,114,0.65)]"></div>
                 </div>
             </div>
         </div>
     </section>
 
+    <!-- Minimal Editorial Studio Footer -->
+    <footer class="studio-footer w-full">
+        <div class="studio-footer__inner max-w-[1120px] mx-auto px-6 sm:px-10 py-12">
+            <div class="studio-footer__brand">
+                <a href="#top" class="font-['Playfair_Display'] text-2xl text-[#e6dfd3] tracking-tight">4Th</a>
+                <span class="studio-footer__note">Independent Music &amp; Analog Studio</span>
+            </div>
+            <div class="studio-footer__links">
+                <a href="#player">Listening Room</a>
+                <a href="#releases">Releases</a>
+                <a href="#about">About</a>
+                <a href="https://open.spotify.com/artist/75oJKpP7nNrboNgYrXHqM1" target="_blank" rel="noopener noreferrer">Spotify</a>
+                <a href="https://www.youtube.com/@ea4thquake" target="_blank" rel="noopener noreferrer">YouTube</a>
+                <a href="https://www.instagram.com/ea4thquake/" target="_blank" rel="noopener noreferrer">Instagram</a>
+            </div>
+            <p class="studio-footer__copy">© 2026 4Th · All Rights Reserved</p>
+        </div>
+    </footer>
+
     <!-- Js Scripts -->
     <script type="module" src="js/player.js"></script>
-    <script src="js/app.js"></script>
+    <script defer src="js/app.js"></script>
 </body>
 </html>
