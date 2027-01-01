@@ -1,6 +1,6 @@
 // 4Th — Analog 3D Turntable Player & Crate Gesture Controller
-import { TRACKS as INITIAL_TRACKS, syncExternalTracks } from "./data.js";
-import { Turntable3DScene } from "./turntable3d.js";
+import { TRACKS as INITIAL_TRACKS, syncExternalTracks } from "./data.js?v=4";
+import { Turntable3DScene } from "./turntable3d.js?v=4";
 
 (function () {
   "use strict";
@@ -18,6 +18,7 @@ import { Turntable3DScene } from "./turntable3d.js";
   const metaEl = document.getElementById("player__meta-text");
   const statusEl = document.getElementById("player__status-text");
   const crateCounterEl = document.getElementById("player__crate-counter");
+  const albumTracksEl = document.getElementById("player__album-tracks");
   const fxBtn = document.getElementById("player__fx-btn");
   const coverBtn = document.getElementById("player__cover-btn");
   const ampBtn = document.getElementById("player__amp-btn");
@@ -35,6 +36,7 @@ import { Turntable3DScene } from "./turntable3d.js";
   let browseIndex = 0;
   let loadedIndex = -1;
   let pendingPlayIndex = -1;
+  const selectedSubTrackByRecord = new Map();
   let isSeeking = false;
   let isAdjustingVolume = false;
   let fxEnabled = true;
@@ -326,23 +328,120 @@ import { Turntable3DScene } from "./turntable3d.js";
     playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
   }
 
+  function getSubTrackIndex(recordIndex) {
+    const record = tracks[recordIndex];
+    if (!record || !Array.isArray(record.tracks) || !record.tracks.length) return 0;
+    const saved = selectedSubTrackByRecord.get(recordIndex) ?? 0;
+    return Math.max(0, Math.min(record.tracks.length - 1, saved));
+  }
+
+  function getActiveAudioItem(recordIndex) {
+    const record = tracks[recordIndex];
+    if (!record) return null;
+    if (Array.isArray(record.tracks) && record.tracks.length > 0) {
+      return record.tracks[getSubTrackIndex(recordIndex)] || record.tracks[0];
+    }
+    return record;
+  }
+
+  function renderAlbumTracks(recordIndex) {
+    if (!albumTracksEl) return;
+    const record = tracks[recordIndex];
+    if (!record || !Array.isArray(record.tracks) || record.tracks.length <= 1) {
+      albumTracksEl.hidden = true;
+      albumTracksEl.innerHTML = "";
+      return;
+    }
+
+    const activeSubIdx = getSubTrackIndex(recordIndex);
+    albumTracksEl.hidden = false;
+    albumTracksEl.innerHTML = "";
+
+    const sides = [
+      { key: "A", label: "Side A" },
+      { key: "B", label: "Side B" },
+    ];
+
+    sides.forEach(({ key, label }) => {
+      const sideItems = record.tracks
+        .map((sub, subIdx) => ({ sub, subIdx }))
+        .filter(({ sub }) => (sub.side || "A") === key);
+
+      if (!sideItems.length) return;
+
+      const col = document.createElement("div");
+      col.className = "turntable-album-side";
+
+      const heading = document.createElement("span");
+      heading.className = "turntable-album-side__label";
+      heading.textContent = label;
+      col.appendChild(heading);
+
+      sideItems.forEach(({ sub, subIdx }) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "turntable-album-track";
+        if (subIdx === activeSubIdx) {
+          btn.classList.add("is-active");
+          btn.setAttribute("aria-current", "true");
+        }
+
+        const numSpan = document.createElement("span");
+        numSpan.className = "turntable-album-track__num";
+        numSpan.textContent = sub.number || String(subIdx + 1).padStart(2, "0");
+
+        const titleSpan = document.createElement("span");
+        titleSpan.className = "turntable-album-track__title";
+        titleSpan.textContent = sub.title;
+
+        const durSpan = document.createElement("span");
+        durSpan.className = "turntable-album-track__dur";
+        durSpan.textContent = sub.duration || "";
+
+        btn.append(numSpan, titleSpan, durSpan);
+        btn.addEventListener("click", () => {
+          selectAlbumSubTrack(recordIndex, subIdx);
+        });
+        col.appendChild(btn);
+      });
+
+      albumTracksEl.appendChild(col);
+    });
+  }
+
   function updateTrackMetadata(index) {
-    const track = tracks[index];
-    if (!track) return;
-    titleEl.textContent = track.title;
+    const record = tracks[index];
+    if (!record) return;
+    const isAlbum = Array.isArray(record.tracks) && record.tracks.length > 1;
+    const subIdx = getSubTrackIndex(index);
+    const activeItem = getActiveAudioItem(index);
+
+    titleEl.textContent = isAlbum ? activeItem.title : record.title;
     if (metaEl) {
-      metaEl.textContent = track.isPreview
-        ? `${track.meta || "RELEASE"} · 30S PREVIEW`
-        : track.meta || "4TH STUDIO";
+      if (isAlbum) {
+        const sideLabel = activeItem?.side ? `SIDE ${activeItem.side}` : "ALBUM";
+        const trackNum = String(subIdx + 1).padStart(2, "0");
+        const trackTot = String(record.tracks.length).padStart(2, "0");
+        metaEl.textContent = `${record.title.toUpperCase()} · ${sideLabel} · TRACK ${trackNum} / ${trackTot}`;
+      } else {
+        metaEl.textContent = record.isPreview
+          ? `${record.meta || "RELEASE"} · 30S PREVIEW`
+          : record.meta || "4TH STUDIO";
+      }
     }
     if (totalTimeEl) {
-      totalTimeEl.textContent = track.duration || "0:00";
+      totalTimeEl.textContent = activeItem?.duration || record.duration || "0:00";
     }
     if (crateCounterEl) {
       const cur = String(index + 1).padStart(2, "0");
       const tot = String(tracks.length).padStart(2, "0");
       crateCounterEl.textContent = `${cur} / ${tot}`;
     }
+    if (crateZone) {
+      crateZone.setAttribute("aria-valuemax", String(tracks.length));
+      crateZone.setAttribute("aria-valuenow", String(index + 1));
+    }
+    renderAlbumTracks(index);
   }
 
   function setStatus(state) {
@@ -353,6 +452,8 @@ import { Turntable3DScene } from "./turntable3d.js";
       returning: "Returning vinyl to sleeve…",
       extracting: "Pulling record from sleeve…",
       placing: "Placing record on platter…",
+      flipping_a: "Flipping vinyl to Side A…",
+      flipping_b: "Flipping vinyl to Side B…",
       dropping_needle: "Lowering tonearm…",
       playing: "Spinning · 33⅓ RPM",
       paused: "Paused",
@@ -399,8 +500,8 @@ import { Turntable3DScene } from "./turntable3d.js";
     onNeedleLanded: (index) => {
       playNeedleDrop();
       if (pendingPlayIndex !== index && loadedIndex !== index) return;
-      const track = tracks[index];
-      if (!track || !track.src) {
+      const activeItem = getActiveAudioItem(index);
+      if (!activeItem || !activeItem.src) {
         setStatus("paused");
         updatePlayIcon(false);
         return;
@@ -429,28 +530,74 @@ import { Turntable3DScene } from "./turntable3d.js";
   // -------------------------------------------------------------------------
   // Track Selection & Automatic Turntable Loading
   // -------------------------------------------------------------------------
-  function selectAndSpinTrack(index) {
-    const track = tracks[index];
-    if (!track) return;
+  function selectAndSpinTrack(index, forceReloadAudio = false) {
+    const record = tracks[index];
+    const activeItem = getActiveAudioItem(index);
+    if (!record || !activeItem) return;
 
-    const isDifferent = loadedIndex !== index;
+    const isDifferentRecord = loadedIndex !== index;
+    const isDifferentAudio =
+      Boolean(activeItem.src) && audio.getAttribute("src") !== activeItem.src;
+
     loadedIndex = index;
     pendingPlayIndex = index;
     updateTrackMetadata(index);
 
-    if (isDifferent) {
+    if (isDifferentRecord || isDifferentAudio || forceReloadAudio) {
       audio.pause();
       resetProgressUI();
-      if (track.src && audio.getAttribute("src") !== track.src) {
-        audio.src = track.src;
+      if (activeItem.src && isDifferentAudio) {
+        audio.src = activeItem.src;
         audio.load();
       } else {
         audio.currentTime = 0;
       }
     }
 
+    const targetSide = activeItem.side || "A";
     updatePlayIcon(true);
-    scene3d.loadAndPlayTrack(index, true);
+    scene3d.loadAndPlayTrack(index, true, targetSide);
+  }
+
+  function selectAlbumSubTrack(recordIndex, subIndex) {
+    const record = tracks[recordIndex];
+    if (!record || !Array.isArray(record.tracks) || !record.tracks[subIndex]) return;
+
+    ensureAudioCtx();
+    selectedSubTrackByRecord.set(recordIndex, subIndex);
+    browseIndex = recordIndex;
+    updateTrackMetadata(recordIndex);
+
+    const activeItem = record.tracks[subIndex];
+    const targetSide = activeItem.side || "A";
+
+    // If this album vinyl is already on the platter:
+    if (loadedIndex === recordIndex) {
+      audio.pause();
+      resetProgressUI();
+      scene3d.setProgress(0);
+      if (activeItem.src) {
+        audio.src = activeItem.src;
+        audio.load();
+      }
+      pendingPlayIndex = recordIndex;
+      updatePlayIcon(true);
+
+      // Switching between Side A (01-02) and Side B (03-04) flips the 3D vinyl over!
+      if (scene3d.currentSide !== targetSide) {
+        scene3d.flipToSide(targetSide, true);
+        return;
+      }
+
+      // Same side (e.g. 01 <-> 02 or 03 <-> 04): lift & re-cue tonearm seamlessly without flipping
+      playCrateTick();
+      scene3d.resume();
+      return;
+    }
+
+    // Otherwise pull the album vinyl from the crate and spin this track (on Side A or Side B)
+    scene3d.setBrowseIndex(recordIndex, 0, 1);
+    selectAndSpinTrack(recordIndex, true);
   }
 
   function stepCrate(delta, immediateLoad = false) {
@@ -624,20 +771,45 @@ import { Turntable3DScene } from "./turntable3d.js";
     });
   }
 
-  // Expose helper so Releases showcase cards can spin any track directly on the 3D turntable!
+  // Expose helper so Releases showcase cards can spin any track or album sub-track directly on the 3D turntable!
   window.spinTrackById = (trackId) => {
-    const idx = tracks.findIndex((t) => t.id === trackId);
-    if (idx === -1) return;
-    browseIndex = idx;
-    scene3d.setBrowseIndex(idx, 0, 1);
-    updateTrackMetadata(idx);
+    let recordIdx = tracks.findIndex((t) => t.id === trackId);
+    let subIdx = -1;
+
+    if (recordIdx === -1) {
+      for (let i = 0; i < tracks.length; i++) {
+        const subs = tracks[i].tracks;
+        if (Array.isArray(subs)) {
+          const found = subs.findIndex((s) => s.id === trackId);
+          if (found !== -1) {
+            recordIdx = i;
+            subIdx = found;
+            break;
+          }
+        }
+      }
+    }
+
+    if (recordIdx === -1) return;
+
+    if (subIdx !== -1) {
+      selectedSubTrackByRecord.set(recordIdx, subIdx);
+    }
+
+    browseIndex = recordIdx;
+    scene3d.setBrowseIndex(recordIdx, 0, 1);
+    updateTrackMetadata(recordIdx);
     const playerEl = document.getElementById("player");
     if (playerEl) {
       playerEl.scrollIntoView({ behavior: "smooth", block: "center" });
     }
     setTimeout(() => {
       ensureAudioCtx();
-      selectAndSpinTrack(idx);
+      if (subIdx !== -1 && loadedIndex === recordIdx) {
+        selectAlbumSubTrack(recordIdx, subIdx);
+      } else {
+        selectAndSpinTrack(recordIdx, true);
+      }
     }, 320);
   };
 
@@ -750,7 +922,8 @@ import { Turntable3DScene } from "./turntable3d.js";
     if (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0) {
       return audio.duration;
     }
-    return parseDurationStr(tracks[loadedIndex >= 0 ? loadedIndex : browseIndex]?.duration);
+    const idx = loadedIndex >= 0 ? loadedIndex : browseIndex;
+    return parseDurationStr(getActiveAudioItem(idx)?.duration);
   }
 
   function updateProgress() {
@@ -810,6 +983,17 @@ import { Turntable3DScene } from "./turntable3d.js";
 
   audio.addEventListener("ended", () => {
     updatePlayIcon(false);
+    const currentRecord = tracks[loadedIndex];
+    if (currentRecord && Array.isArray(currentRecord.tracks) && currentRecord.tracks.length > 1) {
+      const nextSub = getSubTrackIndex(loadedIndex) + 1;
+      if (nextSub < currentRecord.tracks.length) {
+        selectAlbumSubTrack(loadedIndex, nextSub);
+        return;
+      }
+      // Reset album back to track 1 after finishing the full album
+      selectedSubTrackByRecord.set(loadedIndex, 0);
+    }
+
     if (tracks.length > 1) {
       stepCrate(1, true);
     } else {
@@ -828,8 +1012,9 @@ import { Turntable3DScene } from "./turntable3d.js";
   // Initial Render + Optional Live iTunes Sync
   // -------------------------------------------------------------------------
   // Preload first track metadata so duration & audio buffer are ready immediately
-  if (tracks[0]?.src) {
-    audio.src = tracks[0].src;
+  const initialAudioItem = getActiveAudioItem(0);
+  if (initialAudioItem?.src) {
+    audio.src = initialAudioItem.src;
     audio.load();
   }
   updateTrackMetadata(0);

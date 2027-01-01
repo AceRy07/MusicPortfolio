@@ -10,8 +10,8 @@
 
     <!-- Temel SEO Etiketleri -->
     <title>4Th | Official Music, Releases & Studio</title>
-    <meta name="description" content="Official website of 4Th. Stream new single 'Open Strings', listen to '4AM (Demo)', and discover upcoming EP releases.">
-    <meta name="keywords" content="4Th, 4Th music, Open Strings, 4AM demo, 4thmusic studio, indie music, alternative music">
+    <meta name="description" content="Official website of 4Th. Stream the album 'One More' featuring Kill the Light, Open Strings, Desperate Character, and 4Th (Preview), plus Drunk at 4AM.">
+    <meta name="keywords" content="4Th, 4Th music, One More album, Kill the Light, Open Strings, Desperate Character, Drunk at 4AM, 4thmusic studio, indie music, alternative music">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://4thmusic.studio/">
 
@@ -55,13 +55,20 @@
       "track": [
         {
           "@type": "MusicRecording",
-          "name": "4AM (Demo)",
+          "name": "Drunk at 4AM",
           "url": "https://4thmusic.studio/"
         }
       ],
       "album": {
         "@type": "MusicAlbum",
-        "name": "Open Strings"
+        "name": "One More",
+        "numTracks": 4,
+        "track": [
+          { "@type": "MusicRecording", "name": "Kill the Light" },
+          { "@type": "MusicRecording", "name": "Open Strings" },
+          { "@type": "MusicRecording", "name": "Desperate Character" },
+          { "@type": "MusicRecording", "name": "4Th (Preview)" }
+        ]
       }
     }
     </script>
@@ -74,7 +81,7 @@
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
 
     <!-- Compiled Static Tailwind v4 + Studio Styles (Zero Runtime Compiler Overhead) -->
-    <link rel="stylesheet" href="css/output.css">
+    <link rel="stylesheet" href="css/output.css?v=3">
 
     <!-- Three.js + GSAP Import Map -->
     <script type="importmap">
@@ -134,10 +141,10 @@
     <section id="top" class="hero-container w-full relative min-h-screen flex flex-col justify-between">
         <main class="hero-main flex-1 flex flex-col justify-center items-center text-center">
             <div class="max-w-xl mx-auto space-y-2 md:space-y-4">
-                <p class="text-xs sm:text-sm md:text-base uppercase tracking-[0.25em] text-stone-300/80">The New Single</p>
+                <p class="text-xs sm:text-sm md:text-base uppercase tracking-[0.25em] text-stone-300/80">The New Album</p>
 
                 <h1 class="text-5xl sm:text-7xl md:text-8xl lg:text-9xl font-['Playfair_Display'] text-[#e6dfd3] leading-none tracking-tight">
-                    Open <br>Strings
+                    One <br>More
                 </h1>
             </div>
 
@@ -186,10 +193,10 @@
                 <div class="turntable-chrome-top">
                     <div class="min-w-0">
                         <h2 id="player__title-text" class="turntable-title font-['Playfair_Display'] text-[#e6dfd3] truncate">
-                            4AM (Demo)
+                            Drunk at 4AM
                         </h2>
                         <div class="turntable-subline">
-                            <span id="player__meta-text" class="turntable-meta">DEMO · 4TH STUDIO</span>
+                            <span id="player__meta-text" class="turntable-meta">SINGLE · 4TH STUDIO</span>
                             <span id="player__status-text" class="turntable-status">Scroll crate or press play</span>
                         </div>
                     </div>
@@ -270,9 +277,12 @@
                     </div>
                     <div class="turntable-time">
                         <span id="player__time-current">0:00</span>
-                        <span id="player__time-total">1:01</span>
+                        <span id="player__time-total">2:40</span>
                     </div>
                 </div>
+
+                <!-- Dynamic Album Tracklist (visible when an album record is selected in the crate) -->
+                <div id="player__album-tracks" class="turntable-album-tracks" hidden aria-label="Album Tracks"></div>
             </div>
 
         </div>
@@ -298,31 +308,10 @@
                 <!-- Release 01 -->
                 <article class="release-row">
                     <div class="release-row__cover">
-                        <img src="assets/images/4AM.webp" alt="4AM (Demo) Cover Art" loading="lazy" decoding="async">
-                    </div>
-                    <div class="release-row__info">
-                        <span class="release-row__num">01 · DEMO</span>
-                        <h3 class="release-row__title font-['Playfair_Display']">4AM (Demo)</h3>
-                        <p class="release-row__meta">Recorded &amp; produced independently at 4Th Studio · 1:01</p>
-                    </div>
-                    <div class="release-row__actions">
-                        <button type="button" class="release-spin-btn" data-spin-track="4am-demo">
-                            <i class="fa-solid fa-compact-disc" aria-hidden="true"></i>
-                            <span>Spin on Turntable</span>
-                        </button>
-                        <a class="release-ext-link" href="https://open.spotify.com/artist/75oJKpP7nNrboNgYrXHqM1" target="_blank" rel="noopener noreferrer" aria-label="Listen on Spotify">
-                            <i class="fa-brands fa-spotify"></i>
-                        </a>
-                    </div>
-                </article>
-
-                <!-- Release 02 -->
-                <article class="release-row">
-                    <div class="release-row__cover">
                         <img src="assets/images/DrunkAt4AM.webp" alt="Drunk at 4AM Cover Art" loading="lazy" decoding="async">
                     </div>
                     <div class="release-row__info">
-                        <span class="release-row__num">02 · SINGLE</span>
+                        <span class="release-row__num">01 · SINGLE</span>
                         <h3 class="release-row__title font-['Playfair_Display']">Drunk at 4AM</h3>
                         <p class="release-row__meta">Alternative / Indie · Master Pressing · 2:40</p>
                     </div>
@@ -337,24 +326,71 @@
                     </div>
                 </article>
 
-                <!-- Release 03 -->
-                <article class="release-row">
-                    <div class="release-row__cover release-row__cover--mono">
-                        <span class="font-['Playfair_Display']">OS</span>
+                <!-- Release 02: One More (Album) -->
+                <article class="release-row release-row--album">
+                    <div class="release-row__main">
+                        <div class="release-row__cover">
+                            <img src="assets/images/One%20More.jpeg" alt="One More Album Cover Art" loading="lazy" decoding="async">
+                        </div>
+                        <div class="release-row__info">
+                            <span class="release-row__num">02 · ALBUM · 4 TRACKS</span>
+                            <h3 class="release-row__title font-['Playfair_Display']">One More</h3>
+                            <p class="release-row__meta">Alternative / Indie · 4Th Studio · 13:54</p>
+                        </div>
+                        <div class="release-row__actions">
+                            <button type="button" class="release-spin-btn" data-spin-track="one-more">
+                                <i class="fa-solid fa-compact-disc" aria-hidden="true"></i>
+                                <span>Spin Album</span>
+                            </button>
+                            <a class="release-ext-link" href="https://open.spotify.com/artist/75oJKpP7nNrboNgYrXHqM1" target="_blank" rel="noopener noreferrer" aria-label="Listen on Spotify">
+                                <i class="fa-brands fa-spotify"></i>
+                            </a>
+                            <a class="release-ext-link" href="https://www.youtube.com/@ea4thquake" target="_blank" rel="noopener noreferrer" aria-label="Watch on YouTube">
+                                <i class="fa-brands fa-youtube"></i>
+                            </a>
+                        </div>
                     </div>
-                    <div class="release-row__info">
-                        <span class="release-row__num">03 · NEW SINGLE</span>
-                        <h3 class="release-row__title font-['Playfair_Display']">Open Strings</h3>
-                        <p class="release-row__meta">Streaming now on Spotify, YouTube &amp; Apple Music</p>
-                    </div>
-                    <div class="release-row__actions">
-                        <a class="release-spin-btn" href="https://open.spotify.com/artist/75oJKpP7nNrboNgYrXHqM1" target="_blank" rel="noopener noreferrer">
-                            <i class="fa-brands fa-spotify" aria-hidden="true"></i>
-                            <span>Stream Release</span>
-                        </a>
-                        <a class="release-ext-link" href="https://www.youtube.com/@ea4thquake" target="_blank" rel="noopener noreferrer" aria-label="Watch on YouTube">
-                            <i class="fa-brands fa-youtube"></i>
-                        </a>
+
+                    <div class="release-album-sides" aria-label="One More Tracklist">
+                        <div class="release-album-side">
+                            <span class="release-album-side__label">Side A</span>
+                            <ol class="release-album-tracks">
+                                <li>
+                                    <button type="button" class="release-track-btn" data-spin-track="one-more-kill-the-light">
+                                        <span class="release-track-btn__num">01</span>
+                                        <span class="release-track-btn__title">Kill the Light</span>
+                                        <span class="release-track-btn__dur">5:00</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="release-track-btn" data-spin-track="one-more-open-strings">
+                                        <span class="release-track-btn__num">02</span>
+                                        <span class="release-track-btn__title">Open Strings</span>
+                                        <span class="release-track-btn__dur">4:33</span>
+                                    </button>
+                                </li>
+                            </ol>
+                        </div>
+
+                        <div class="release-album-side">
+                            <span class="release-album-side__label">Side B</span>
+                            <ol class="release-album-tracks">
+                                <li>
+                                    <button type="button" class="release-track-btn" data-spin-track="one-more-desperate-character">
+                                        <span class="release-track-btn__num">03</span>
+                                        <span class="release-track-btn__title">Desperate Character</span>
+                                        <span class="release-track-btn__dur">3:38</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="release-track-btn" data-spin-track="one-more-4th-preview">
+                                        <span class="release-track-btn__num">04</span>
+                                        <span class="release-track-btn__title">4Th (Preview)</span>
+                                        <span class="release-track-btn__dur">0:43</span>
+                                    </button>
+                                </li>
+                            </ol>
+                        </div>
                     </div>
                 </article>
             </div>
@@ -409,7 +445,7 @@
     </footer>
 
     <!-- Js Scripts -->
-    <script type="module" src="js/player.js"></script>
-    <script defer src="js/app.js"></script>
+    <script type="module" src="js/player.js?v=4"></script>
+    <script defer src="js/app.js?v=4"></script>
 </body>
 </html>

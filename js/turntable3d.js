@@ -168,15 +168,21 @@ function createVinylPBRTextures() {
   };
 }
 
-function createCenterLabelTexture(track, coverImg = null) {
+function createCenterLabelTexture(track, coverImg = null, side = "A") {
   const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
 
-  const bg = track.labelBg || "#18181b";
-  const fg = track.labelText || "#e6dfd3";
+  const isSideB = side === "B";
+  const bg = isSideB
+    ? track.sideBLabelBg || track.labelBg || "#18181b"
+    : track.labelBg || "#18181b";
+  const fg = isSideB
+    ? track.sideBLabelText || track.labelText || "#e6dfd3"
+    : track.labelText || "#e6dfd3";
+  const isLightBg = bg === "#dcd6ca" || bg === "#e6dfd3";
 
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size, size);
@@ -189,11 +195,11 @@ function createCenterLabelTexture(track, coverImg = null) {
     const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 128);
     grad.addColorStop(
       0,
-      bg === "#dcd6ca" ? "rgba(220,214,202,0.58)" : "rgba(18,18,22,0.56)"
+      isLightBg ? "rgba(230,223,211,0.68)" : "rgba(18,18,22,0.56)"
     );
     grad.addColorStop(
       1,
-      bg === "#dcd6ca" ? "rgba(205,197,183,0.9)" : "rgba(11,11,14,0.94)"
+      isLightBg ? "rgba(218,210,196,0.92)" : "rgba(11,11,14,0.94)"
     );
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
@@ -206,7 +212,7 @@ function createCenterLabelTexture(track, coverImg = null) {
   ctx.stroke();
 
   ctx.strokeStyle = fg;
-  ctx.globalAlpha = 0.24;
+  ctx.globalAlpha = 0.26;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(128, 128, 111, 0, Math.PI * 2);
@@ -218,13 +224,13 @@ function createCenterLabelTexture(track, coverImg = null) {
   ctx.font = "600 24px 'Inter', sans-serif";
   ctx.fillText((track.shortLabel || track.title).slice(0, 14), 128, 96);
 
-  ctx.globalAlpha = 0.56;
+  ctx.globalAlpha = 0.62;
   ctx.font = "500 9px 'Inter', sans-serif";
   ctx.fillText("4Th  ·  33⅓ RPM", 128, 168);
 
-  ctx.globalAlpha = 0.42;
-  ctx.font = "400 7px 'Inter', sans-serif";
-  ctx.fillText("SIDE A  ·  STEREO", 128, 183);
+  ctx.globalAlpha = 0.52;
+  ctx.font = "600 8px 'Inter', sans-serif";
+  ctx.fillText(isSideB ? "SIDE B  ·  STEREO" : "SIDE A  ·  STEREO", 128, 183);
 
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#08080a";
@@ -275,6 +281,7 @@ export class Turntable3DScene {
 
     this.browseIndex = 0;
     this.loadedIndex = -1;
+    this.currentSide = "A";
     this.isPlaying = false;
     this.progress = 0;
     this.isDraggingCrate = false;
@@ -364,6 +371,7 @@ export class Turntable3DScene {
     this.gltfLoader.setDRACOLoader(this.dracoLoader);
 
     this.labelTextures = new Map();
+    this.labelTexturesB = new Map();
 
     this._initRenderer();
     this._initLighting();
@@ -885,16 +893,28 @@ export class Turntable3DScene {
     outerBead.rotation.x = Math.PI / 2;
     this.vinylSpinGroup.add(outerBead);
 
-    const initialLabelTex = createCenterLabelTexture(this.tracks[0]);
-    this.labelTextures.set(0, initialLabelTex);
+    const initialLabelTexA = createCenterLabelTexture(this.tracks[0], null, "A");
+    const initialLabelTexB = createCenterLabelTexture(this.tracks[0], null, "B");
+    this.labelTextures.set(0, initialLabelTexA);
+    this.labelTexturesB.set(0, initialLabelTexB);
     this.labelMat = new THREE.MeshStandardMaterial({
-      map: initialLabelTex,
+      map: initialLabelTexA,
       roughness: 0.86,
       metalness: 0.02,
     });
+    this.labelMatB = new THREE.MeshStandardMaterial({
+      map: initialLabelTexB,
+      roughness: 0.86,
+      metalness: 0.02,
+    });
+    const labelEdgeMat = new THREE.MeshStandardMaterial({
+      color: 0x111114,
+      roughness: 0.85,
+      metalness: 0.05,
+    });
     const labelMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.48, 0.48, 0.027, 48),
-      this.labelMat
+      [labelEdgeMat, this.labelMat, this.labelMatB]
     );
     labelMesh.receiveShadow = true;
     this.vinylSpinGroup.add(labelMesh);
@@ -913,14 +933,18 @@ export class Turntable3DScene {
             this.sleeveMeshes[index].frontMat.map = tex;
             this.sleeveMeshes[index].frontMat.needsUpdate = true;
           }
-          const labelTex = createCenterLabelTexture(track, tex.image);
-          this.labelTextures.set(index, labelTex);
+          const labelTexA = createCenterLabelTexture(track, tex.image, "A");
+          const labelTexB = createCenterLabelTexture(track, tex.image, "B");
+          this.labelTextures.set(index, labelTexA);
+          this.labelTexturesB.set(index, labelTexB);
           if (
             this.loadedIndex === index ||
             (this.loadedIndex === -1 && index === this.browseIndex)
           ) {
-            this.labelMat.map = labelTex;
+            this.labelMat.map = labelTexA;
             this.labelMat.needsUpdate = true;
+            this.labelMatB.map = labelTexB;
+            this.labelMatB.needsUpdate = true;
           }
         },
         undefined,
@@ -1087,10 +1111,15 @@ export class Turntable3DScene {
     });
 
     if (this.loadedIndex === -1) {
-      const tex = this.labelTextures.get(this.browseIndex);
-      if (tex) {
-        this.labelMat.map = tex;
+      const texA = this.labelTextures.get(this.browseIndex);
+      const texB = this.labelTexturesB.get(this.browseIndex);
+      if (texA) {
+        this.labelMat.map = texA;
         this.labelMat.needsUpdate = true;
+      }
+      if (texB) {
+        this.labelMatB.map = texB;
+        this.labelMatB.needsUpdate = true;
       }
       if (!immediate && !this.isDraggingCrate && !this.reducedMotion) {
         const { worldPos, euler, rightDir } = this._getFrontSleeveWorldPose();
@@ -1126,18 +1155,23 @@ export class Turntable3DScene {
     this._updateCrateVisuals(pullPx, false, 0);
   }
 
-  loadAndPlayTrack(index, autoplay = true) {
-    if (this.activeTimeline) {
-      this.activeTimeline.kill();
-      this.activeTimeline = null;
-    }
-
+  loadAndPlayTrack(index, autoplay = true, targetSide = "A") {
+    const desiredSide = targetSide === "B" ? "B" : "A";
     const switchingRecord = this.loadedIndex !== -1 && this.loadedIndex !== index;
     const alreadySeatedSameRecord = this.loadedIndex === index;
 
     if (alreadySeatedSameRecord) {
+      if (this.currentSide !== desiredSide) {
+        this.flipToSide(desiredSide, autoplay);
+        return;
+      }
       if (autoplay && !this.isPlaying) this.resume();
       return;
+    }
+
+    if (this.activeTimeline) {
+      this.activeTimeline.kill();
+      this.activeTimeline = null;
     }
 
     if (!this.dustCoverOpen) {
@@ -1226,12 +1260,18 @@ export class Turntable3DScene {
 
     tl.call(() => {
       this.loadedIndex = index;
+      this.currentSide = desiredSide;
       this.progress = 0;
-      const tex =
-        this.labelTextures.get(index) || createCenterLabelTexture(this.tracks[index]);
-      this.labelTextures.set(index, tex);
-      this.labelMat.map = tex;
+      const texA =
+        this.labelTextures.get(index) || createCenterLabelTexture(this.tracks[index], null, "A");
+      const texB =
+        this.labelTexturesB.get(index) || createCenterLabelTexture(this.tracks[index], null, "B");
+      this.labelTextures.set(index, texA);
+      this.labelTexturesB.set(index, texB);
+      this.labelMat.map = texA;
       this.labelMat.needsUpdate = true;
+      this.labelMatB.map = texB;
+      this.labelMatB.needsUpdate = true;
 
       const startPos = sleevePos
         .clone()
@@ -1274,7 +1314,7 @@ export class Turntable3DScene {
       {
         x: 0,
         y: 0,
-        z: 0,
+        z: desiredSide === "B" ? Math.PI : 0,
         duration: 0.42 * dur,
         ease: "power2.inOut",
       },
@@ -1325,6 +1365,133 @@ export class Turntable3DScene {
 
       tl.call(() => {
         this.callbacks.onNeedleLanded?.(index);
+        this.callbacks.onStateChange?.("playing");
+      });
+    }
+  }
+
+  flipToSide(targetSide = "B", autoplay = true) {
+    const desiredSide = targetSide === "B" ? "B" : "A";
+    if (this.loadedIndex === -1) return;
+    if (this.currentSide === desiredSide) {
+      if (autoplay && !this.isPlaying) this.resume();
+      return;
+    }
+
+    if (this.activeTimeline) {
+      this.activeTimeline.kill();
+      this.activeTimeline = null;
+    }
+
+    if (!this.dustCoverOpen) {
+      this.setDustCoverOpen(true);
+      this.callbacks.onDustCoverChange?.(true);
+    }
+
+    const dur = this.reducedMotion ? 0.01 : 1;
+    const platterPos = this._getPlatterWorldPos();
+    const recordIndex = this.loadedIndex;
+
+    this.isPlaying = false;
+    this.targetAngularVelocity = 0;
+    this.vuTargetL = 0;
+    this.vuTargetR = 0;
+    this.bassTarget = 0;
+    this.callbacks.onStateChange?.(desiredSide === "B" ? "flipping_b" : "flipping_a");
+
+    const tl = gsap.timeline();
+    this.activeTimeline = tl;
+
+    // 1. Lift tonearm and swing out of the way
+    if (this.armLiftGroup && this.armSwingGroup) {
+      tl.to(this.armLiftGroup.rotation, {
+        x: this.ARM_LIFT_UP_X,
+        duration: 0.14 * dur,
+        ease: "power2.out",
+      });
+      tl.to(this.armSwingGroup.rotation, {
+        y: this.ARM_PARK_Y,
+        duration: 0.24 * dur,
+        ease: "power2.inOut",
+      });
+      tl.to(this.armLiftGroup.rotation, {
+        x: this.ARM_SEATED_X,
+        duration: 0.1 * dur,
+        ease: "power2.in",
+      });
+    }
+
+    // 2. Lift vinyl off the spindle
+    tl.call(() => {
+      this.vinylMover.rotation.order = "XYZ";
+    });
+    tl.to(
+      this.vinylMover.position,
+      {
+        y: platterPos.y + 1.18,
+        duration: 0.28 * dur,
+        ease: "power2.out",
+      },
+      "-=0.12"
+    );
+    tl.to(
+      this.vinylMover.rotation,
+      {
+        x: 0.14,
+        duration: 0.24 * dur,
+        ease: "power2.out",
+      },
+      "<"
+    );
+
+    // 3. Flip 180 degrees in mid-air (Side A <-> Side B)
+    tl.to(this.vinylMover.rotation, {
+      z: desiredSide === "B" ? Math.PI : 0,
+      x: 0,
+      duration: 0.56 * dur,
+      ease: "power2.inOut",
+    });
+
+    tl.call(() => {
+      this.currentSide = desiredSide;
+      this.progress = 0;
+    });
+
+    // 4. Seat flipped vinyl smoothly back onto the platter
+    tl.to(this.vinylMover.position, {
+      y: platterPos.y,
+      duration: 0.26 * dur,
+      ease: "power2.in",
+    });
+
+    // 5. Spin up and drop needle on the new side
+    if (autoplay) {
+      tl.call(() => {
+        this.isPlaying = true;
+        this.targetAngularVelocity = 2.15;
+        this.callbacks.onStateChange?.("dropping_needle");
+      });
+
+      if (this.armLiftGroup && this.armSwingGroup) {
+        tl.to(this.armLiftGroup.rotation, {
+          x: this.ARM_LIFT_UP_X,
+          duration: 0.15 * dur,
+          ease: "power2.out",
+        });
+        tl.to(this.armSwingGroup.rotation, {
+          y: this.ARM_OUTER_Y,
+          duration: 0.38 * dur,
+          ease: "power2.inOut",
+        });
+        tl.to(this.armLiftGroup.rotation, {
+          x: this.ARM_SEATED_X,
+          duration: 0.2 * dur,
+          ease: "power2.in",
+        });
+      }
+
+      tl.call(() => {
+        this.callbacks.onNeedleLanded?.(recordIndex);
         this.callbacks.onStateChange?.("playing");
       });
     }
@@ -1634,7 +1801,8 @@ export class Turntable3DScene {
       const step = this.angularVelocity * dt;
       if (this.platterGroup) this.platterGroup.rotation.y -= step;
       if (this.loadedIndex >= 0 && !this.activeTimeline?.isActive()) {
-        this.vinylSpinGroup.rotation.y -= step;
+        const spinDir = this.currentSide === "B" ? -1 : 1;
+        this.vinylSpinGroup.rotation.y -= step * spinDir;
       }
     }
 

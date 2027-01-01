@@ -11,18 +11,6 @@ export const ARTIST_SPOTIFY_URL =
 
 export const TRACKS = [
   {
-    id: "4am-demo",
-    title: "4AM (Demo)",
-    shortLabel: "4AM",
-    meta: "DEMO · 4TH STUDIO",
-    duration: "1:01",
-    src: "assets/audio/4am.mp3",
-    cover: "assets/images/4AM.webp",
-    labelBg: "#161619",
-    labelText: "#e6dfd3",
-    spotifyUrl: ARTIST_SPOTIFY_URL,
-  },
-  {
     id: "drunk-at-4am",
     title: "Drunk at 4AM",
     shortLabel: "DRUNK AT 4AM",
@@ -33,6 +21,51 @@ export const TRACKS = [
     labelBg: "#dcd6ca",
     labelText: "#151518",
     spotifyUrl: ARTIST_SPOTIFY_URL,
+  },
+  {
+    id: "one-more",
+    title: "One More",
+    shortLabel: "ONE MORE",
+    meta: "ALBUM · 4TH STUDIO",
+    duration: "13:54",
+    cover: "assets/images/One%20More.jpeg",
+    labelBg: "#1b1024",
+    labelText: "#f2a7df",
+    spotifyUrl: ARTIST_SPOTIFY_URL,
+    tracks: [
+      {
+        id: "one-more-kill-the-light",
+        number: "01",
+        side: "A",
+        title: "Kill the Light",
+        duration: "5:00",
+        src: "assets/audio/Kill%20The%20Light.mpeg",
+      },
+      {
+        id: "one-more-open-strings",
+        number: "02",
+        side: "A",
+        title: "Open Strings",
+        duration: "4:33",
+        src: "assets/audio/OpenStrings.mpeg",
+      },
+      {
+        id: "one-more-desperate-character",
+        number: "03",
+        side: "B",
+        title: "Desperate Character",
+        duration: "3:38",
+        src: "assets/audio/Desperate%20Character.mpeg",
+      },
+      {
+        id: "one-more-4th-preview",
+        number: "04",
+        side: "B",
+        title: "4Th (Preview)",
+        duration: "0:43",
+        src: "assets/audio/4Th(Preview).mpeg",
+      },
+    ],
   },
 ];
 
